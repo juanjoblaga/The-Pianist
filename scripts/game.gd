@@ -2,13 +2,13 @@ extends Node2D
 ## The Pianist / Milestone 1. All code and sprites authored new for this project.
 ## Single renderer and actor frame contract: 16x16 tiles, 24x32 figures, 96x96 portraits.
 
-const VIEW := Vector2(320,180)
-const FRAME := Vector2(24,32)
-const MOVE_SPEED := 65.0
-const INK := Color('#292733')
-const CREAM := Color('#f6e5c4')
-const GOLD := Color('#e6b96b')
-const SHADE := Color(0.13,0.12,0.17,0.92)
+const VIEW = Vector2(320,180)
+const FRAME = Vector2(24,32)
+const MOVE_SPEED = 65.0
+const INK = Color('#292733')
+const CREAM = Color('#f6e5c4')
+const GOLD = Color('#e6b96b')
+const SHADE = Color(0.13,0.12,0.17,0.92)
 const BG_ROOM = preload('res://assets/room.png')
 const BG_COURT = preload('res://assets/courtyard.png')
 const PIANIST_WALK = preload('res://assets/pianist_walk.png')
@@ -141,8 +141,12 @@ func _act() -> void:
     if not started:
         started = true
         return
-    if show_help: show_help = false; return
-    if show_dialogue: show_dialogue = false; return
+    if show_help:
+        show_help = false
+        return
+    if show_dialogue:
+        show_dialogue = false
+        return
     if player_seated:
         player_seated = false
         play_piano = false
@@ -178,14 +182,18 @@ func _act() -> void:
 
 func _press_at(pos: Vector2) -> void:
     if not started:
-        started = true; return
+        started = true
+        return
     if show_help or show_dialogue:
         show_help = false
         show_dialogue = false
         return
-    if pos.x>271 and pos.y>112: _act()
-    elif pos.x>268 and pos.y<31: show_help = true
-    elif pos.x<37 and pos.y<31: sound_on = not sound_on
+    if pos.x>271 and pos.y>112:
+        _act()
+    elif pos.x>268 and pos.y<31:
+        show_help = true
+    elif pos.x<37 and pos.y<31:
+        sound_on = not sound_on
 
 func _input(event: InputEvent) -> void:
     if event is InputEventKey and event.pressed and not event.echo:
@@ -193,9 +201,12 @@ func _input(event: InputEvent) -> void:
             KEY_ENTER,KEY_SPACE,KEY_E:
                 _act()
             KEY_ESCAPE:
-                if show_dialogue: show_dialogue=false
-                elif show_help: show_help=false
-                else: show_help=true
+                if show_dialogue:
+                    show_dialogue = false
+                elif show_help:
+                    show_help = false
+                else:
+                    show_help = true
             KEY_M:
                 sound_on = not sound_on
         queue_redraw()
