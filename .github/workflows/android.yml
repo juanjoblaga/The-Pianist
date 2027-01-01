@@ -17,11 +17,18 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          mkdir -p "$HOME/.local/share/godot/export_templates"
-          if [ -d /root/.local/share/godot/export_templates/4.4.1.stable ]; then
-            echo 'Templates already installed'
-          fi
-          test -d "$HOME/.local/share/godot/export_templates/4.4.1.stable" || find / -name '4.4.1.stable' -type d 2>/dev/null | head -10
+          # GitHub Actions overrides HOME to /github/home, but the Godot CI image
+          # installs its SDK, editor settings and templates under /root. Copy them.
+          mkdir -p "$HOME/.local/share/godot/export_templates" "$HOME/.config/godot"
+          cp -a /root/.local/share/godot/export_templates/4.4.1.stable "$HOME/.local/share/godot/export_templates/"
+          cp -a /root/.config/godot/. "$HOME/.config/godot/"
+          test -f "$HOME/.local/share/godot/export_templates/4.4.1.stable/android_debug.apk"
+          test -f "$HOME/.local/share/godot/export_templates/4.4.1.stable/android_release.apk"
+          test -f /root/debug.keystore
+          test -d /usr/lib/android-sdk
+          test -d /usr/lib/jvm/java-17-openjdk-amd64
+          ls "$HOME/.config/godot"
+          grep -E 'export/android/(debug_keystore|android_sdk_path|java_sdk_path)' "$HOME/.config/godot/editor_settings-4.4.tres" || true
           godot --version
       - name: Import original assets and validate scene scripts
         run: |
