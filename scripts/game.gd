@@ -211,7 +211,7 @@ func _input(event: InputEvent) -> void:
                 sound_on = not sound_on
         queue_redraw()
     elif event is InputEventScreenTouch:
-        var p := event.position
+        var p = event.position
         if event.pressed:
             if p.x<70 and p.y>103 and started and not show_dialogue:
                 control_joystick_id = event.index
