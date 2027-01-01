@@ -1,0 +1,43 @@
+name: New Beginning - original Godot Android test APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate-and-export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container:
+      image: barichello/godot-ci:4.4.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure Godot export template (fresh project)
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p "$HOME/.local/share/godot/export_templates"
+          if [ -d /root/.local/share/godot/export_templates/4.4.1.stable ]; then
+            echo 'Templates already installed'
+          fi
+          test -d "$HOME/.local/share/godot/export_templates/4.4.1.stable" || find / -name '4.4.1.stable' -type d 2>/dev/null | head -10
+          godot --version
+      - name: Import original assets and validate scene scripts
+        run: |
+          godot --headless --path . --editor --quit --verbose
+          godot --headless --path . --script tests/smoke.gd
+      - name: Export a new debug-signed APK
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p build
+          godot --headless --path . --export-debug Android build/ThePianist-NewBeginning-M1.apk
+          test -s build/ThePianist-NewBeginning-M1.apk
+          unzip -t build/ThePianist-NewBeginning-M1.apk | tail -2
+          sha256sum build/ThePianist-NewBeginning-M1.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ThePianist-NewBeginning-M1-Android
+          path: build/ThePianist-NewBeginning-M1.apk
+          retention-days: 30
