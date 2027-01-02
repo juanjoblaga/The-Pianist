@@ -35,5 +35,24 @@ func _run() -> void:
                 push_error("Unsafe exit: " + fixture[1])
                 quit(1)
                 return
+    # Exercise interrupted input and transition recovery independently of artwork.
+    for i in range(20):
+        game.control_joystick_id = 7
+        game.mouse_joystick = true
+        game.joystick_vec = Vector2.RIGHT
+        game.player_walking = true
+        game._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+        if game.control_joystick_id != -1 or game.mouse_joystick or game.joystick_vec != Vector2.ZERO or game.player_walking:
+            push_error("Focus loss left stale movement")
+            quit(1)
+            return
+        game.play_piano = true
+        game.player_seated = true
+        game.show_dialogue = true
+        game._switch_location()
+        if game.play_piano or game.player_seated or game.show_dialogue or not game._try_position(game.player_position):
+            push_error("Scene transition left invalid state")
+            quit(1)
+            return
     print("INTERACTION_REGRESSION_OK")
     quit(0)
