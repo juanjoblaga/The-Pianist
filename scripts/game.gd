@@ -1,5 +1,5 @@
 extends Node2D
-## The Pianist: New Beginning / 0.3.1 development candidate.
+## The Pianist: New Beginning / 0.3.2 development candidate.
 ## Original Godot implementation, unified 32px tiles, 48x64 actors, 192px portraits.
 ## Assets are constructed from one reusable palette/rig/prop library; no legacy game assets.
 
@@ -62,6 +62,8 @@ var joystick_vec := Vector2.ZERO
 var mouse_joystick := false
 var transition_lock := 0.0
 var sound_on := true
+var click := preload("res://scripts/feedback.gd").new()
+var pages: Array[String] = []
 var show_help := false
 var waiting_release := false
 var toast := ''
@@ -69,6 +71,7 @@ var toast_seconds := 0.0
 var dialogue_count := 0
 
 func _ready() -> void:
+    add_child(click)
     texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
     set_process(true)
     set_process_input(true)
@@ -159,7 +162,19 @@ func _reset_touch_input() -> void:
     mouse_joystick = false
     joystick_vec = Vector2.ZERO
 
+func _cancel() -> void:
+    _reset_touch_input()
+    if show_dialogue:
+        pages.clear()
+        show_dialogue=false
+    elif show_help: show_help=false
+    elif player_seated: _stand_up()
+    elif started: show_help=true
+
 func _notification(what: int) -> void:
+    if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+        _cancel()
+        queue_redraw()
     if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
         _reset_touch_input()
         player_walking = false
@@ -202,6 +217,7 @@ func _switch_location() -> void:
     waiting_release = _move_vector().length()>0.14
     show_help = false
     show_dialogue = false
+    pages.clear()
     toast = 'NEW ISLINGTON' if scene_id=='courtyard' else 'THE APARTMENT'
     toast_seconds = 2.4
 
@@ -230,7 +246,32 @@ func _target() -> String:
             best_distance = score
     return best
 
+func _say(message: String) -> void:
+    pages.clear()
+    var lines:=PackedStringArray()
+    var font:=ThemeDB.fallback_font
+    for paragraph in message.split("\n"):
+        var line:=""
+        for word in paragraph.split(" ",false):
+            var candidate:=word if line=="" else line+" "+word
+            if line!="" and font.get_string_size(candidate,0,-1,16).x>422:
+                lines.append(line)
+                line=""
+            if line!="": line+=" "
+            for letter in word:
+                if font.get_string_size(line+letter,0,-1,16).x>422:
+                    lines.append(line)
+                    line=""
+                line+=letter
+        lines.append(line)
+    for i in range(0,lines.size(),3):
+        pages.append("\n".join(lines.slice(i,mini(i+3,lines.size()))))
+    dialogue_text=pages.pop_front() if not pages.is_empty() else ""
+    show_dialogue=true
+    _reset_touch_input()
+
 func _act() -> void:
+    if sound_on and click.is_inside_tree() and not click.playing and AudioServer.get_driver_name()!="Dummy": click.play()
     if not started:
         started = true
         return
@@ -238,7 +279,8 @@ func _act() -> void:
         show_help = false
         return
     if show_dialogue:
-        show_dialogue = false
+        if pages.is_empty(): show_dialogue = false
+        else: dialogue_text=pages.pop_front()
         return
     if player_seated:
         _stand_up()
@@ -258,7 +300,7 @@ func _act() -> void:
             else:
                 dialogue_text = 'You came all this way?\nKeep me company for a minute.'
                 portrait_kind = 'smoking'
-            show_dialogue = true
+            _say(dialogue_text)
         'sofa','bed','bench','chair','beanbag','piano':
             var spec: Array = Layout.SEATS[target]
             seat_return_position = player_position
@@ -271,7 +313,7 @@ func _act() -> void:
                 dialogue_speaker = 'THE PIANIST'
                 dialogue_text = 'One phrase. Just one more.\nMaybe this time it will sing.'
                 portrait_kind = 'thoughtful'
-                show_dialogue = true
+                _say(dialogue_text)
         _:
             toast = 'Move closer to something.'
             toast_seconds = 1.4
@@ -292,9 +334,7 @@ func _press_at(pos: Vector2) -> void:
         started = true
         return
     if show_help or show_dialogue:
-        _reset_touch_input()
-        show_help = false
-        show_dialogue = false
+        _act()
         return
     if pos.distance_to(Vector2(580,288))<49:
         _act()
@@ -311,12 +351,7 @@ func _input(event: InputEvent) -> void:
             KEY_ENTER, KEY_SPACE, KEY_E: _act()
             KEY_F3: debug_navigation = not debug_navigation
             KEY_R: _rest()
-            KEY_ESCAPE:
-                if show_dialogue: show_dialogue = false
-                elif show_help: show_help = false
-                else:
-                    _reset_touch_input()
-                    show_help = true
+            KEY_ESCAPE: _cancel()
             KEY_M: sound_on = not sound_on
         queue_redraw()
     elif event is InputEventScreenTouch:
@@ -423,8 +458,8 @@ func _floor() -> void:
         _rect(Rect2(116,113,187,12),Color("#282733"))
         _text("NEW ISLINGTON",162,123,10,GOLD)
         _rect(Rect2(137,141,111,1),GOLD)
-        _text("Trams to",181,155,11,CREAM)
-        _text("Piccadilly",181,170,13,CREAM)
+        _text("Trams to",191,155,11,CREAM)
+        _text("Piccadilly",191,170,13,CREAM)
         return
     draw_texture(BG_ROOM,Vector2.ZERO)
     # Repeat a clean section of the existing floor, skipping the piano stool.
@@ -474,17 +509,17 @@ func _draw() -> void:
     if player_position.y > npc_position.y: _player()
     LightPass.light(self,gradient,scene_id=="room")
     if debug_navigation: _overlay()
-    if started and not show_dialogue and not show_help: _render_hud()
+    if started and not show_dialogue and not show_help and not debug_navigation: _render_hud()
     if not started:
         _rect(Rect2(128,91,386,169),Color('#272831f5'))
         draw_rect(Rect2(128,91,386,169),GOLD,false,2)
         _text('THE PIANIST',225,138,29,GOLD)
         _text('              NEW BEGINNING',160,177,17,CREAM)
-        _text('        Manchester   ·   0.3.1 dev',181,199,15,MIST)
+        _text('        Manchester   ·   0.3.2 dev',181,199,15,MIST)
         _rect(Rect2(257,215,132,34),Color('#527976'))
         _text('START',294,239,20,CREAM)
         return
-    if not show_dialogue and not show_help: _render_controls()
+    if not show_dialogue and not show_help and not debug_navigation: _render_controls()
     if toast_seconds>0.0 and not show_dialogue and not show_help and player_position.y>140:
         _rect(Rect2(207,53,235,31),SHADE)
         _text(toast,217,76,15,CREAM)

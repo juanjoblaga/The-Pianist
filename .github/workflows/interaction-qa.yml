@@ -31,11 +31,12 @@ jobs:
           if ! command -v xvfb-run || ! command -v xauth; then
             apt-get update && apt-get install -y xvfb xauth libgl1-mesa-dri
           fi
+          timeout 60s godot --headless -s tests/access.gd | tee access.log
+          grep -q ACCESS_OK access.log
           timeout 90s xvfb-run -a godot --audio-driver Dummy --rendering-method gl_compatibility --script tests/journey.gd -- --capture 2>&1 | tee journey.log
           grep -q JOURNEY_OK journey.log
           if grep -q 'SCRIPT ERROR' journey.log; then exit 1; fi
           test -s shots/belen.png
-          for shot in shots/*.png; do echo "FRAME $shot $(base64 -w0 "$shot")"; done
       - uses: actions/upload-artifact@v4
         with:
           name: journey-frames
