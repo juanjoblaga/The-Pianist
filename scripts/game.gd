@@ -162,6 +162,14 @@ func _stand_up() -> void:
         var safe_spot := Vector2(332, 310) if scene_id == 'room' else Vector2(219, 232)
         if _try_position(safe_spot):
             player_position = safe_spot
+        else:
+            # Search the walkable floor if an NPC blocks the fallback.
+            for y in range(225, 331, 8):
+                for x in range(80, 570, 8):
+                    var candidate := Vector2(x, y)
+                    if _try_position(candidate):
+                        player_position = candidate
+                        return
 
 func _switch_location() -> void:
     scene_id = 'courtyard' if scene_id == 'room' else 'room'
