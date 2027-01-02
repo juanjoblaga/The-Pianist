@@ -1,0 +1,26 @@
+name: Interaction regression QA
+on:
+  push:
+    branches: [dev/overnight-interaction-qa]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    container:
+      image: barichello/godot-ci:4.4.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import project
+        run: godot --headless --path . --editor --quit
+      - name: Run existing smoke checks
+        run: timeout 60s godot --headless --path . --script tests/smoke.gd
+      - name: Run repeated interaction checks
+        run: |
+          set -eu
+          timeout 60s godot --headless --path . --script tests/interaction_regression.gd > interaction.log 2>&1 || { cat interaction.log; exit 1; }
+          cat interaction.log
+          grep -q INTERACTION_REGRESSION_OK interaction.log
+          if grep -q 'SCRIPT ERROR' interaction.log; then exit 1; fi
