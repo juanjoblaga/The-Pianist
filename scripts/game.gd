@@ -1,5 +1,5 @@
 extends Node2D
-## The Pianist: New Beginning / Milestone 2.
+## The Pianist: New Beginning / 0.3.1 development candidate.
 ## Original Godot implementation, unified 32px tiles, 48x64 actors, 192px portraits.
 ## Assets are constructed from one reusable palette/rig/prop library; no legacy game assets.
 
@@ -32,6 +32,8 @@ var player_walking := false
 const Layout = preload("res://scripts/layout.gd")
 enum Pose { FREE, SEATED, LYING, SLEEPING, PLAYING }
 var pose := Pose.FREE
+const LightPass = preload("res://scripts/lighting.gd")
+var gradient := LightPass.falloff()
 var debug_navigation := false
 # Compatibility accessors for the existing M2 regression harness.
 var player_seated: bool:
@@ -108,6 +110,7 @@ func _process(delta: float) -> void:
     transition_lock = maxf(0.0, transition_lock-delta)
     toast_seconds = maxf(0.0, toast_seconds-delta)
     if show_help or show_dialogue:
+        npc_walking = false
         player_walking = false
         player_anim = 0.0
         queue_redraw()
@@ -204,10 +207,12 @@ func _switch_location() -> void:
 
 func _target() -> String:
     if player_seated: return seat_type
-    var candidates: Array = [["belen", npc_position, 55.0]]
+    var candidates: Array = []
+    if scene_id!="room" or player_position.x<433 or player_position.y<250:
+        candidates.append(["belen", npc_position, 55.0])
     for id in Layout.seats(scene_id=="room"):
         var spec: Array = Layout.SEATS[id]
-        if scene_id == "room" and (id in ["chair","beanbag"]) != (player_position.y < 86): continue
+        if scene_id == "room" and (id in ["chair","beanbag"]) != (player_position.y < 92): continue
         if id=="bed" and player_position.y>=253 and player_position.x>=433: continue
         candidates.append([id,spec[0],spec[1]])
     if scene_id=="room" and player_position.y>=219 and player_position.y<253:
@@ -240,6 +245,7 @@ func _act() -> void:
         return
     var target := _target()
     if target != '':
+        toast_seconds = 0
         _reset_touch_input()
         player_walking = false
     match target:
@@ -414,12 +420,21 @@ func _overlay() -> void:
 func _floor() -> void:
     if scene_id!="room":
         draw_texture(BG_COURT,Vector2.ZERO)
+        _rect(Rect2(116,113,187,12),Color("#282733"))
+        _text("NEW ISLINGTON",162,123,10,GOLD)
+        _rect(Rect2(137,141,111,1),GOLD)
+        _text("Trams to",181,155,11,CREAM)
+        _text("Piccadilly",181,170,13,CREAM)
         return
     draw_texture(BG_ROOM,Vector2.ZERO)
-    # Open a continuous plank threshold through the baked sill.
-    for y in [75,88,101]:
-        draw_texture_rect_region(BG_ROOM,Rect2(265,y,70,13),Rect2(265,286,70,13))
-    draw_texture_rect_region(BG_ROOM,Rect2(265,75,70,5),Rect2(196,74,70,5))
+    # Repeat a clean section of the existing floor, skipping the piano stool.
+    for y in [76,91]:
+        draw_texture_rect_region(BG_ROOM,Rect2(265,y,70,15),Rect2(268,195,70,15))
+    _rect(Rect2(265,89,70,3),Color("#684133"))
+    _rect(Rect2(265,89,70,1),Color("#f6c786"))
+    for x in [262,335]:
+        _rect(Rect2(x,79,4,27),Color("#433134"))
+        _rect(Rect2(x,79,1,26),Color("#cb985c"))
     # Clear the left jamb between the WC and the door. Reuse the current tile.
     for x in range(433,478,8):
         draw_texture_rect_region(BG_ROOM,Rect2(x,298,8,19),Rect2(484,292,8,19))
@@ -441,28 +456,36 @@ func _player() -> void:
     else:
         _draw_actor(PIANIST_WALK,PIANIST_IDLE,PIANIST_SIT,player_position,player_direction,player_anim,player_seated,player_walking)
     if scene_id=="room":
-        for cut in [Rect2(168,203,67,33),Rect2(239,247,85,47),Rect2(72,265,146,42),Rect2(435,126,141,111),Rect2(347,120,71,99),Rect2(107,145,151,55)]:
+        if player_position.y<91 and (player_position.x<265 or player_position.x>335):
+            var rail:=Rect2(48,77,217,15) if player_position.x<265 else Rect2(335,77,259,15)
+            draw_texture_rect_region(BG_ROOM,rail,rail)
+        for cut in [Rect2(168,203,67,33),Rect2(239,247,85,47),Rect2(72,265,146,42),Rect2(435,126,141,111),Rect2(347,120,71,99),Rect2(107,145,151,55),Rect2(72,163,36,78)]:
             if player_position.y<cut.end.y and absf(player_position.x-cut.get_center().x)<cut.size.x/2+24:
                 draw_texture_rect_region(BG_ROOM,cut,cut)
 
 func _draw() -> void:
     _floor()
+    LightPass.shade(self,gradient,scene_id=="room")
+    for foot in [npc_position,player_position]:
+        if foot==player_position and player_seated: continue
+        LightPass.pool(self,gradient,foot.round(),Vector2(46,12),Color("#190f20a5"))
     if player_position.y <= npc_position.y: _player()
     _draw_actor(BELEN_WALK,BELEN_IDLE,BELEN_SIT,npc_position,npc_direction,npc_anim,npc_seated,npc_walking)
     if player_position.y > npc_position.y: _player()
+    LightPass.light(self,gradient,scene_id=="room")
     if debug_navigation: _overlay()
-    _render_hud()
+    if started and not show_dialogue and not show_help: _render_hud()
     if not started:
         _rect(Rect2(128,91,386,169),Color('#272831f5'))
         draw_rect(Rect2(128,91,386,169),GOLD,false,2)
         _text('THE PIANIST',225,138,29,GOLD)
         _text('              NEW BEGINNING',160,177,17,CREAM)
-        _text('        Manchester   ·   0.3.0 dev',181,199,15,MIST)
+        _text('        Manchester   ·   0.3.1 dev',181,199,15,MIST)
         _rect(Rect2(257,215,132,34),Color('#527976'))
         _text('START',294,239,20,CREAM)
         return
     if not show_dialogue and not show_help: _render_controls()
-    if toast_seconds>0.0 and not show_dialogue:
+    if toast_seconds>0.0 and not show_dialogue and not show_help and player_position.y>140:
         _rect(Rect2(207,53,235,31),SHADE)
         _text(toast,217,76,15,CREAM)
     if show_dialogue:
