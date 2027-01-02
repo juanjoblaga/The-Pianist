@@ -1,7 +1,7 @@
 name: New Beginning - Visual Art Bible v0.2.0
 on:
   push:
-    branches: [main]
+    branches: [main, dev/overnight-interaction-qa]
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,6 +34,7 @@ jobs:
         run: |
           godot --headless --path . --editor --quit --verbose
           godot --headless --path . --script tests/smoke.gd
+          godot --headless --path . --script tests/interaction_regression.gd
       - name: Export a new debug-signed APK
         shell: bash
         run: |
