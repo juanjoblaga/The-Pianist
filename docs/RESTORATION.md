@@ -34,3 +34,7 @@ Reviewed 18 native gameplay/debug captures and a separate F01/F02/F03 C01 compos
 2. Review each furniture direction separately. Rebuild background into modular floor, walls, actors and cutouts. Separate seat backs, lips and duvet. Clean key spacing and align stool, shoulders and hands.
 3. Produce C01-matched walk and action frames and matching Belén and portrait candidates. Replace placeholder posture transforms only after approval. Rebuild station architecture, street depth and atmosphere, then retest.
 4. Keep this branch isolated. No release approval, no merge. Visual milestone remains open.
+
+## Visual preview 0.4.1 · isolated branch dev/visual-preview-04
+
+See [VISUAL_PREVIEW.md](VISUAL_PREVIEW.md) for all changes since b8322bf, candidate inventory, Android and QA links, replay evidence, remaining work and limitations. Playable commit c5b86f9. No approval or merge.
