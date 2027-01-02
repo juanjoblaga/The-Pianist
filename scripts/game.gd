@@ -132,6 +132,16 @@ func _process(delta: float) -> void:
         if v.y > 0.1: _switch_location()
     queue_redraw()
 
+func _reset_touch_input() -> void:
+    control_joystick_id = -1
+    mouse_joystick = false
+    joystick_vec = Vector2.ZERO
+
+func _notification(what: int) -> void:
+    if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+        _reset_touch_input()
+        player_walking = false
+
 func _stand_up() -> void:
     # Seating teleports the actor onto furniture, often inside a blocked rectangle.
     # Return to the exact walkable point where SIT/PLAY was triggered.
@@ -153,6 +163,9 @@ func _switch_location() -> void:
     player_direction = 4
     player_seated = false
     seat_type = ''
+    play_piano = false
+    player_walking = false
+    _reset_touch_input()
     npc_position = Vector2(402, 280) if scene_id=='room' else Vector2(400, 278)
     npc_direction = 6
     transition_lock = 1.0
@@ -185,6 +198,9 @@ func _act() -> void:
         _stand_up()
         return
     var target := _target()
+    if target != '':
+        _reset_touch_input()
+        player_walking = false
     match target:
         'belen':
             dialogue_speaker = 'BELÉN'
@@ -230,6 +246,7 @@ func _press_at(pos: Vector2) -> void:
     if pos.x>526 and pos.y>240:
         _act()
     elif pos.x>543 and pos.y<59:
+        _reset_touch_input()
         show_help = true
     elif pos.x<82 and pos.y<58:
         sound_on = not sound_on
@@ -247,7 +264,7 @@ func _input(event: InputEvent) -> void:
     elif event is InputEventScreenTouch:
         var p = event.position
         if event.pressed:
-            if p.x<150 and p.y>229 and started and not show_dialogue:
+            if p.x<150 and p.y>229 and started and not show_dialogue and not show_help:
                 control_joystick_id = event.index
                 joystick_vec = (p-Vector2(70, 289)).limit_length(48)/48.0
             else: _press_at(p)
@@ -260,7 +277,7 @@ func _input(event: InputEvent) -> void:
         queue_redraw()
     elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
         if event.pressed:
-            if event.position.x < 150 and event.position.y>229 and started and not show_dialogue:
+            if event.position.x < 150 and event.position.y>229 and started and not show_dialogue and not show_help:
                 mouse_joystick = true
                 joystick_vec = (event.position-Vector2(70,289)).limit_length(48)/48.0
             else: _press_at(event.position)
