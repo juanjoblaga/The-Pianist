@@ -152,13 +152,13 @@ func _stand_up() -> void:
         player_position = seat_return_position
     else:
         # Defensive fallback for changed collision layouts or saved state.
-        var safe_spot := Vector2(321, 290) if scene_id == 'room' else Vector2(219, 232)
+        var safe_spot := Vector2(332, 310) if scene_id == 'room' else Vector2(219, 232)
         if _try_position(safe_spot):
             player_position = safe_spot
 
 func _switch_location() -> void:
     scene_id = 'courtyard' if scene_id == 'room' else 'room'
-    player_position = Vector2(321, 290)
+    player_position = Vector2(332, 310) if scene_id == 'room' else Vector2(321, 290)
     seat_return_position = player_position
     player_direction = 4
     player_seated = false
