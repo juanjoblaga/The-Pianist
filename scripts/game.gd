@@ -70,11 +70,18 @@ func _move_vector() -> Vector2:
     return result.normalized() if result.length() > 1.0 else result
 
 func _dir_from_vector(v: Vector2) -> int:
-    var x := signf(v.x)
-    var y := signf(v.y)
-    if y > 0: return 1 if x > 0 else (7 if x < 0 else 0)
-    if y < 0: return 3 if x > 0 else (5 if x < 0 else 4)
-    return 2 if x > 0 else 6
+    if v.length_squared() < 0.0001:
+        return player_direction
+    return posmod(roundi(atan2(v.x, v.y) / (PI / 4.0)), 8)
+
+func _move_with_collision(displacement: Vector2) -> void:
+    var steps := maxi(1, ceili(displacement.length() / 4.0))
+    var step := displacement / float(steps)
+    for i in range(steps):
+        if _try_position(player_position + Vector2(step.x, 0)):
+            player_position.x += step.x
+        if _try_position(player_position + Vector2(0, step.y)):
+            player_position.y += step.y
 
 func _try_position(at: Vector2) -> bool:
     if scene_id == 'room':
@@ -107,11 +114,9 @@ func _process(delta: float) -> void:
     if player_walking:
         player_direction = _dir_from_vector(v)
         player_anim += delta*9.0
-        var proposed := player_position + v*delta*MOVE_SPEED
-        if _try_position(Vector2(proposed.x, player_position.y)):
-            player_position.x = proposed.x
-        if _try_position(Vector2(player_position.x, proposed.y)):
-            player_position.y = proposed.y
+        var before := player_position
+        _move_with_collision(v * minf(delta, 0.1) * MOVE_SPEED)
+        player_walking = player_position.distance_squared_to(before) > 0.0001
     else:
         player_anim = 0.0
     npc_motion += delta
