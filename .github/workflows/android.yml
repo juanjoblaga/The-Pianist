@@ -1,4 +1,4 @@
-name: New Beginning - original Godot Android test APK
+name: New Beginning - Visual Art Bible v0.2.0
 on:
   push:
     branches: [main]
@@ -30,7 +30,7 @@ jobs:
           ls "$HOME/.config/godot"
           grep -E 'export/android/(debug_keystore|android_sdk_path|java_sdk_path)' "$HOME/.config/godot/editor_settings-4.4.tres" || true
           godot --version
-      - name: Import original assets and validate scene scripts
+      - name: Import M2 art bible and validate shared actors
         run: |
           godot --headless --path . --editor --quit --verbose
           godot --headless --path . --script tests/smoke.gd
@@ -39,12 +39,12 @@ jobs:
         run: |
           set -euxo pipefail
           mkdir -p build
-          godot --headless --path . --export-debug Android build/ThePianist-NewBeginning-M1.apk
-          test -s build/ThePianist-NewBeginning-M1.apk
-          unzip -t build/ThePianist-NewBeginning-M1.apk | tail -2
-          sha256sum build/ThePianist-NewBeginning-M1.apk
+          godot --headless --path . --export-debug Android build/ThePianist-NewBeginning-M2.apk
+          test -s build/ThePianist-NewBeginning-M2.apk
+          unzip -t build/ThePianist-NewBeginning-M2.apk | tail -2
+          sha256sum build/ThePianist-NewBeginning-M2.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: ThePianist-NewBeginning-M1-Android
-          path: build/ThePianist-NewBeginning-M1.apk
+          name: ThePianist-NewBeginning-M2-Android
+          path: build/ThePianist-NewBeginning-M2.apk
           retention-days: 30
