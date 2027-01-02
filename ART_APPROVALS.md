@@ -1,6 +1,6 @@
 # The Pianist: New Beginning — individual asset approvals (proposal)
 
-Status: **proposal only — no graphics approved**.
+Status: **C01 design direction selected; no production-ready graphics approved**.
 This plan replaces bulk scene illustration as the driver of visual development.
 It does not authorize importing previous-game code or artwork.
 
@@ -18,7 +18,7 @@ It does not authorize importing previous-game code or artwork.
 ## Review queue
 | ID | Asset | Status | Notes |
 |---|---|---|---|
-| C01 | Pianist world character and proportions (front/side/back) | NOT STARTED | First approval. Dark curls, black open-collar clothing. |
+| C01 | Pianist world character and proportions (front/side/back) | DESIGN DIRECTION APPROVED | User selected second concept sheet (2027-01-02). Curly dark-brown hair, black open-collar clothing, rounded expressive proportions. This approval is for the visual concept only; final 48×64 directional pixel frames and engine integration are not yet approved. |
 | C02 | Pianist movement and seated animations | NOT STARTED | After C01. |
 | C03 | Pianist facial portrait | NOT STARTED | Must match C01. |
 | C04 | Belén world character and proportions | NOT STARTED | Auburn curls, coat, measuring tape, skirt, boots. |
