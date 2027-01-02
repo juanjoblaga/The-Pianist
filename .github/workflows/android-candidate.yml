@@ -1,0 +1,54 @@
+name: Android development candidate
+on:
+  push:
+    branches: [dev/overnight-interaction-qa]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate-and-export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container:
+      image: barichello/godot-ci:4.4.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure Godot export template (fresh project)
+        shell: bash
+        run: |
+          set -euxo pipefail
+          # GitHub Actions overrides HOME to /github/home, but the Godot CI image
+          # installs its SDK, editor settings and templates under /root. Copy them.
+          mkdir -p "$HOME/.local/share/godot/export_templates" "$HOME/.config/godot"
+          cp -a /root/.local/share/godot/export_templates/4.4.1.stable "$HOME/.local/share/godot/export_templates/"
+          cp -a /root/.config/godot/. "$HOME/.config/godot/"
+          test -f "$HOME/.local/share/godot/export_templates/4.4.1.stable/android_debug.apk"
+          test -f "$HOME/.local/share/godot/export_templates/4.4.1.stable/android_release.apk"
+          test -f /root/debug.keystore
+          test -d /usr/lib/android-sdk
+          test -d /usr/lib/jvm/java-17-openjdk-amd64
+          ls "$HOME/.config/godot"
+          grep -E 'export/android/(debug_keystore|android_sdk_path|java_sdk_path)' "$HOME/.config/godot/editor_settings-4.4.tres" || true
+          godot --version
+      - name: Import M2 art bible and validate shared actors
+        run: |
+          godot --headless --path . --editor --quit --verbose
+          godot --headless --path . --script tests/smoke.gd
+          godot --headless --path . --script tests/interaction_regression.gd > interaction.log 2>&1 || { cat interaction.log; exit 1; }
+          cat interaction.log
+          grep -q INTERACTION_REGRESSION_OK interaction.log
+          if grep -q 'SCRIPT ERROR' interaction.log; then exit 1; fi
+      - name: Export a new debug-signed APK
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p build
+          godot --headless --path . --export-debug Android build/ThePianist-InteractionQA.apk
+          test -s build/ThePianist-InteractionQA.apk
+          unzip -t build/ThePianist-InteractionQA.apk | tail -2
+          sha256sum build/ThePianist-InteractionQA.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ThePianist-InteractionQA-Android
+          path: build/ThePianist-InteractionQA.apk
+          retention-days: 30
