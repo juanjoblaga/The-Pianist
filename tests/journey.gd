@@ -48,7 +48,9 @@ func sit(id: String):
     check(g._target()==id,"expected "+id)
     tap()
     check(g.player_seated and g.seat_type==id,"seat "+id)
-    if g.show_dialogue: tap()
+    if g.show_dialogue:
+        await shot("piano-dialogue")
+        tap()
     await shot(id)
     if id in ["sofa","bed"]:
         tap(Vector2(481,289))

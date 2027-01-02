@@ -1,7 +1,7 @@
 name: Android development candidate
 on:
   push:
-    branches: [dev/overnight-interaction-qa]
+    branches: [dev/visual-preview-04]
   workflow_dispatch:
 permissions:
   contents: read
@@ -52,3 +52,23 @@ jobs:
           name: ThePianist-InteractionQA-Android
           path: build/ThePianist-InteractionQA.apk
           retention-days: 30
+      - name: Replay the exported scene and bytecode from the APK in Godot 4.4.1
+        shell: bash
+        run: |
+          set -eo pipefail
+          if ! command -v xvfb-run || ! command -v xauth; then
+            apt-get update && apt-get install -y xvfb xauth libgl1-mesa-dri
+          fi
+          unzip -q build/ThePianist-InteractionQA.apk 'assets/*' -d /tmp/replay
+          cp project.godot /tmp/replay/assets/
+          cp tests/journey.gd /tmp/replay/assets/capture.gd
+          cd /tmp/replay/assets
+          test -s scripts/game.gdc
+          timeout 90s xvfb-run -a godot --audio-driver Dummy --rendering-method gl_compatibility --path . -s capture.gd -- --capture 2>&1 | tee playback.log
+          grep -q JOURNEY_OK playback.log
+          test -s shots/belen.png
+          cp -r shots "$GITHUB_WORKSPACE/apk-frames"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: APK-replay
+          path: apk-frames/*.png
