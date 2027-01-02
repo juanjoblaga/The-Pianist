@@ -1,5 +1,5 @@
 extends Node2D
-## The Pianist: New Beginning / 0.4.0 visual preview.
+## The Pianist: New Beginning / 0.4.1 visual preview.
 ## 640 × 360 world. Preview atlas and 36 × 48 master-based actor frames.
 ## Assets are constructed from one reusable palette/rig/prop library; no legacy game assets.
 
@@ -395,7 +395,7 @@ func _render_controls() -> void:
     draw_circle(stick,34,Color("#19182641"))
     draw_arc(stick,34,0,TAU,64,Color("#ffefd889"),1)
     draw_circle((stick+joystick_vec*24).round(),15,Color("#ffffee70"))
-    draw_circle(action,30,Color("#18172564"))
+    draw_circle(action,30,Color("#18172599"))
     draw_arc(action,30,0,TAU,64,GOLD,1)
     _text(name_tag,action.x-ThemeDB.fallback_font.get_string_size(name_tag,0,-1,15).x/2,294,15)
     var extra := _secondary()
@@ -415,7 +415,7 @@ func _render_dialogue() -> void:
     _rect(Rect2(148,y+15,1,98),Color("#876447"))
     _text(dialogue_speaker,164,y+31,16,GOLD)
     draw_multiline_string(ThemeDB.fallback_font,Vector2(164,y+56),dialogue_text,HORIZONTAL_ALIGNMENT_LEFT,429,16,3,CREAM)
-    _text("Continue   ›",511,y+118,13,GOLD)
+    _text("Continue   ›",511,y+116,13,GOLD)
 
 func _overlay() -> void:
     var home := scene_id=="room"
@@ -482,7 +482,7 @@ func skyline() -> void:
     for x in [-264,216]:
         for y in [-77,243]:
             draw_texture(CITY,Vector2(x,y))
-    bar(0,0,640,360,"201f395c" if evening else "9dbade4d")
+    bar(0,0,640,360,"201f3940" if evening else "9dbade57")
     for x in [6,55,382,580]:
         prop("ivy",x,-10)
     for x in [-2,565]:
@@ -526,7 +526,7 @@ func _interior() -> void:
     prop("curtains",412,78)
     prop("curtains",449,78)
     prop("curtains",486,78)
-    prop("landscape",395,112)
+    prop("landscape",382,93)
     bar(91,110,457,5,"48212d45")
     bar(91,110,6,225,"30132735")
     place("ficus",108,21)
@@ -540,18 +540,18 @@ func _interior() -> void:
     place("lamp",114,114)
     place("coffee",207,178)
     place("piano",348,115,214)
-    place("stool",327,160,197)
+    place("stool",326,160,197)
     bar(379,148,3,39,"382332")
     prop("pot",367,95)
     place("bed",413,116)
     place("night",510,113)
     place("armoire",517,157)
     place("ficus",509,198)
-    place("dining",181,226)
+    place("dining",181,220)
     place("sink",90,236)
     place("counter",91,301)
     place("fridge",207,290)
-    prop("volumes",208,283)
+    prop("volumes",115,191)
     place("clock",260,285,335)
     place("vanity",445,247)
     place("toilet",483,262)
@@ -577,13 +577,17 @@ func _street() -> void:
     var offset:=0.0
     if time>9 and time<16: offset=-650*pow((time-9)/7.0,2)
     elif time>=16: offset=251*pow((23-time)/7.0,2)
+    bar(0,83,640,1,"211f2e")
+    bar(0,86,640,1,"44394a")
     prop("tram",401+roundi(offset),94)
     prop("tree",-19,62)
-    prop("tree",230,36)
+    prop("tree",230,42)
     prop("tree",568,73)
     place("flowers",394,173)
     place("flowers",487,173)
     prop("pot",378,187)
+    for x in [24,277,612]:
+        LightPass.pool(self,gradient,Vector2(x,165),Vector2(75,24),Color("18112488"))
     place("light",58,115)
     place("light",564,114)
     prop("shelter",119,120)
@@ -594,6 +598,8 @@ func _street() -> void:
     for x in [0,82,164,434,516,598]:
         prop("iron",x,328)
     cover("deck",297,335,52,25)
+    for x in [293,351]: bar(x,332,3,28,"ebc479")
+
 
 func _player() -> void:
     var p:=player_position.round()
@@ -603,8 +609,8 @@ func _player() -> void:
         return
     match seat_type:
         "sofa":
-            if pose==Pose.LYING: prop("recline",186,138)
-            else: prop("sit",219,141)
+            if pose==Pose.LYING: prop("recline",180,138)
+            else: prop("sit",219,138)
         "bed":
             if pose==Pose.SEATED: prop("sit",451,203)
             else:
@@ -613,10 +619,10 @@ func _player() -> void:
                 var dy:=40 if pose==Pose.SLEEPING else 50
                 draw_texture_rect_region(ATLAS,Rect2(431,116+dy,57,24),Rect2(r[0]+18,r[1]+dy,57,24))
         "piano":
-            prop("keys",325,151)
+            prop("keys",326,151)
             var shift:=roundi(sin(npc_motion*6.0)*2)
-            bar(346,165+shift,5,2,"efb88e")
-            bar(345,170-shift,6,2,"f9c291")
+            bar(348,165+shift,4,2,"efb88e")
+            bar(348,168-shift,4,2,"f9c291")
         "chair": prop("chairpose",227,37)
         "beanbag": prop("relax",334,37)
         "bench": prop("sit",210,184)
