@@ -31,6 +31,7 @@ var player_anim := 0.0
 var player_walking := false
 var player_seated := false
 var seat_type := ''
+var seat_return_position := Vector2(340, 283)
 var npc_position := Vector2(408, 282)
 var npc_direction := 6
 var npc_anim := 0.0
@@ -101,9 +102,7 @@ func _process(delta: float) -> void:
     var v := _move_vector()
     player_walking = not player_seated and v.length() > 0.14
     if player_seated and v.length() > 0.23:
-        player_seated = false
-        play_piano = false
-        seat_type = ''
+        _stand_up()
         player_walking = true
     if player_walking:
         player_direction = _dir_from_vector(v)
@@ -133,9 +132,24 @@ func _process(delta: float) -> void:
         if v.y > 0.1: _switch_location()
     queue_redraw()
 
+func _stand_up() -> void:
+    # Seating teleports the actor onto furniture, often inside a blocked rectangle.
+    # Return to the exact walkable point where SIT/PLAY was triggered.
+    player_seated = false
+    play_piano = false
+    seat_type = ''
+    if _try_position(seat_return_position):
+        player_position = seat_return_position
+    else:
+        # Defensive fallback for changed collision layouts or saved state.
+        var safe_spot := Vector2(321, 290) if scene_id == 'room' else Vector2(219, 232)
+        if _try_position(safe_spot):
+            player_position = safe_spot
+
 func _switch_location() -> void:
     scene_id = 'courtyard' if scene_id == 'room' else 'room'
     player_position = Vector2(321, 290)
+    seat_return_position = player_position
     player_direction = 4
     player_seated = false
     seat_type = ''
@@ -168,9 +182,7 @@ func _act() -> void:
         show_dialogue = false
         return
     if player_seated:
-        player_seated = false
-        play_piano = false
-        seat_type = ''
+        _stand_up()
         return
     var target := _target()
     match target:
@@ -185,6 +197,7 @@ func _act() -> void:
                 portrait_kind = 'smoking'
             show_dialogue = true
         'sofa', 'bench', 'bed':
+            seat_return_position = player_position
             player_seated = true
             seat_type = target
             player_position = Vector2(197, 200) if target=='sofa' else (Vector2(224, 214) if target=='bench' else Vector2(513, 195))
@@ -192,6 +205,7 @@ func _act() -> void:
             toast = 'A moment to rest.'
             toast_seconds = 1.8
         'piano':
+            seat_return_position = player_position
             player_seated = true
             seat_type = target
             player_position = Vector2(326, 211)
