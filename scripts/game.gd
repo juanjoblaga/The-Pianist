@@ -1,6 +1,6 @@
 extends Node2D
-## The Pianist: New Beginning / 0.4.1 visual preview.
-## 640 × 360 world. Preview atlas and 36 × 48 master-based actor frames.
+## The Pianist: New Beginning / 0.5.0 visual preview.
+## 640 × 360 world. Preview atlas and 44 × 58 master-based actor frames.
 ## Assets are constructed from one reusable palette/rig/prop library; no legacy game assets.
 
 const VIEW = Vector2(640, 360)
@@ -56,6 +56,10 @@ var show_help := false
 var waiting_release := false
 var toast := ''
 var toast_seconds := 0.0
+var talk_at:=Vector2.ZERO
+var pose_time:=0.0
+var leaving:=""
+var rise_time:=0.0
 var dialogue_count := 0
 
 func _ready() -> void:
@@ -71,7 +75,8 @@ func _move_vector() -> Vector2:
     if Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D): result.x += 1
     if Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W): result.y -= 1
     if Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S): result.y += 1
-    if joystick_vec.length() > 0.10: result = joystick_vec
+    if joystick_vec.length()>0.16:
+        result=joystick_vec
     return result.normalized() if result.length() > 1.0 else result
 
 func _dir_from_vector(v: Vector2) -> int:
@@ -106,7 +111,10 @@ func _process(delta: float) -> void:
         player_anim = 0.0
         queue_redraw()
         return
+    pose_time+=delta
+    rise_time=maxf(0,rise_time-delta)
     var v := _move_vector()
+    if v.length()>0.14: rise_time=0
     if waiting_release:
         if v.length() <= 0.14: waiting_release = false
         v = Vector2.ZERO
@@ -121,7 +129,7 @@ func _process(delta: float) -> void:
         _move_with_collision(v * minf(delta, 0.1) * MOVE_SPEED)
         var travel := player_position.distance_to(before)
         player_walking = travel > 0.001
-        player_anim = fmod(player_anim + travel/12.5,6.0) if player_walking else 0.0
+        player_anim = fmod(player_anim + travel/5.4,6.0) if player_walking else 0.0
     else:
         player_anim = 0.0
     npc_motion += delta
@@ -168,6 +176,8 @@ func _notification(what: int) -> void:
         player_walking = false
 
 func _stand_up() -> void:
+    leaving=seat_type
+    rise_time=0.15 if _move_vector().length()<0.14 else 0
     # Seating teleports the actor onto furniture, often inside a blocked rectangle.
     # Return to the exact walkable point where SIT/PLAY was triggered.
     player_seated = false
@@ -190,6 +200,7 @@ func _stand_up() -> void:
                         return
 
 func _switch_location() -> void:
+    rise_time=0
     scene_id = 'courtyard' if scene_id == 'room' else 'room'
     player_position = Vector2(332, 310) if scene_id == 'room' else Vector2(321, 290)
     seat_return_position = player_position
@@ -209,32 +220,55 @@ func _switch_location() -> void:
     toast = 'NEW ISLINGTON' if scene_id=='courtyard' else 'THE APARTMENT'
     toast_seconds = 0
 
+# Reach is measured from accessible edges, not the pose anchor inside the prop.
+func _eligible() -> Dictionary:
+    var hits:={}
+    var home:=scene_id=="room"
+    var p:=player_position
+    var facing:=Vector2.DOWN.rotated(-player_direction*PI/4)
+    if home and p.x>=423 and p.y>=250: return hits
+    for id in Layout.seats(home):
+        if home and (id in ["chair","beanbag"])!=(p.y<105): continue
+        if id=="piano" and p.x>388: continue
+        if id=="bed" and p.x<401: continue
+        if id=="sofa" and p.y<117: continue
+        for edge in Layout.EDGES[id]:
+            var nearest:=p.clamp(edge.position,edge.end)
+            var distance:=p.distance_to(nearest)
+            if distance>Layout.REACH[id]: continue
+            if home and not Layout.clear_ray(p,nearest,id): continue
+            var cost:=distance-8.0*facing.dot(p.direction_to(nearest))
+            if not hits.has(id) or cost<hits[id]:hits[id]=cost
+    var d:=p.distance_to(npc_position)
+    if d<=68 and (not home or Layout.clear_ray(p,npc_position,"belen")):
+        hits["belen"]=d-19-7*facing.dot(p.direction_to(npc_position))
+    return hits
+
 func _target() -> String:
-    if player_seated: return seat_type
-    var candidates: Array = []
-    if scene_id!="room" or player_position.x<426 or player_position.y<250:
-        candidates.append(["belen", npc_position, 55.0])
-    for id in Layout.seats(scene_id=="room"):
-        var spec: Array = Layout.SEATS[id]
-        if scene_id == "room" and (id in ["chair","beanbag"]) != (player_position.y < 102): continue
-        if id=="bed" and player_position.y>=250 and player_position.x>=426: continue
-        candidates.append([id,spec[0],spec[1]])
-    if scene_id=="room" and player_position.y>=170 and player_position.y<253:
-        candidates.append(["sofa",Vector2(173,209),39])
-        candidates.append(["piano",Vector2(316,177),39])
-        candidates.append(["bed",Vector2(538,241),42])
-    if scene_id=="room" and player_position.y>=135 and player_position.y<=215:
-        candidates.append(["sofa",Vector2(276,168),25])
-    var best := ""
-    var best_distance := INF
-    for candidate in candidates:
-        var distance := player_position.distance_to(candidate[1])
-        var facing := Vector2.DOWN.rotated(-player_direction*PI/4)
-        var score := distance - 5*facing.dot(player_position.direction_to(candidate[1]))
-        if distance < candidate[2] and score < best_distance:
-            best = candidate[0]
-            best_distance = score
+    if player_seated:return seat_type
+    var hits:=_eligible()
+    var best:=""
+    for id in hits:
+        if best=="" or hits[id]<hits[best]:best=id
     return best
+
+func _face_visitor() -> void:
+    # Keep movement and return points unchanged. Stage the NPC on visible floor.
+    var p:=player_position
+    var best:=npc_position
+    var score:=INF
+    for dx in [-42,42,-34,34,-50,50]:
+        for dy in [0,-9,9,16,-16]:
+            var at:=p+Vector2(dx,dy)
+            if not Layout.valid(at,scene_id=="room"):continue
+            if scene_id=="room" and (at.x>=425 or at.x<336 or at.y<240 or at.y>318):continue
+            var cost:=at.distance_to(npc_position)+absf(dy)*0.75
+            if cost<score:
+                score=cost
+                best=at
+    talk_at=best
+    player_direction=2 if best.x>p.x else 6
+    npc_walking=false
 
 func _say(message: String) -> void:
     pages.clear()
@@ -260,7 +294,7 @@ func _say(message: String) -> void:
     show_dialogue=true
     _reset_touch_input()
 
-func _act() -> void:
+func _act(chosen: String="") -> void:
     if sound_on and click.is_inside_tree() and not click.playing and AudioServer.get_driver_name()!="Dummy": click.play()
     if not started:
         started = true
@@ -275,13 +309,16 @@ func _act() -> void:
     if player_seated:
         _stand_up()
         return
-    var target := _target()
+    var target := chosen if chosen!="" else _target()
+    rise_time=0
+    pose_time=0
     if target != '':
         toast_seconds = 0
         _reset_touch_input()
         player_walking = false
     match target:
         'belen':
+            _face_visitor()
             dialogue_speaker = 'BELÉN'
             dialogue_count += 1
             if scene_id=='room':
@@ -316,6 +353,7 @@ func _secondary() -> String:
 
 func _rest() -> void:
     if show_help or show_dialogue or _secondary()=="": return
+    pose_time=0
     pose = Pose.LYING if pose==Pose.SEATED else Pose.SLEEPING
     _reset_touch_input()
 
@@ -335,6 +373,12 @@ func _press_at(pos: Vector2) -> void:
         show_help = true
     elif pos.x<82 and pos.y<58:
         sound_on = not sound_on
+    elif not player_seated:
+        for id in _eligible():
+            var box:Rect2=Rect2(npc_position-Vector2(22,57),Vector2(44,61)) if id=="belen" else Layout.HITBOX[id]
+            if box.has_point(pos):
+                _act(id)
+                return
 
 func _input(event: InputEvent) -> void:
     if event is InputEventKey and event.pressed and not event.echo:
@@ -391,12 +435,19 @@ func _render_hud() -> void:
 func _render_controls() -> void:
     var stick := Vector2(70,289)
     var action := Vector2(580,288)
-    var name_tag := "Stand" if player_seated else str({"belen":"Talk","piano":"Play","":"Act"}.get(_target(),"Sit"))
+    var target:=_target()
+    var name_tag := "Stand" if player_seated else str({"belen":"Talk","piano":"Piano","beanbag":"Relax","":""}.get(target,"Sit"))
+    if target!="" and not player_seated:
+        var anchor:Vector2=npc_position-Vector2(0,63) if target=="belen" else Vector2(Layout.HITBOX[target].get_center().x,Layout.HITBOX[target].position.y-6)
+        var v:=anchor.round()
+        draw_circle(v,6,Color("221c2ae3"))
+        draw_colored_polygon(PackedVector2Array([v+Vector2(-3,-1),v+Vector2(3,-1),v+Vector2(0,3)]),GOLD)
     draw_circle(stick,34,Color("#19182641"))
     draw_arc(stick,34,0,TAU,64,Color("#ffefd889"),1)
     draw_circle((stick+joystick_vec*24).round(),15,Color("#ffffee70"))
-    draw_circle(action,30,Color("#18172599"))
-    draw_arc(action,30,0,TAU,64,GOLD,1)
+    draw_circle(action,33,Color("#181725d9") if target!="" else Color("18172555"))
+    draw_arc(action,33,0,TAU,64,GOLD if target!="" else Color("f5dab56a"),2 if target!="" else 1)
+    if target=="":draw_circle(action,4,Color("fff0da99"))
     _text(name_tag,action.x-ThemeDB.fallback_font.get_string_size(name_tag,0,-1,15).x/2,294,15)
     var extra := _secondary()
     if extra!="":
@@ -405,17 +456,17 @@ func _render_controls() -> void:
         _text(extra,481-ThemeDB.fallback_font.get_string_size(extra,0,-1,15).x/2,294,15,GOLD)
 
 func _render_dialogue() -> void:
-    var y := 13 if player_position.y > 208 else 216
-    _rect(Rect2(23,y,594,128),Color("#171925fa"))
-    draw_rect(Rect2(27,y+4,586,120),Color("#b18958"),false)
+    var y := 12 if player_position.y > 185 else 240
+    _rect(Rect2(23,y,594,108),Color("#171925fa"))
+    draw_rect(Rect2(27,y+4,586,100),Color("#b18958"),false)
     for x in [27,613]:
-        for dy in [4,124]:
+        for dy in [4,104]:
             draw_circle(Vector2(x,y+dy),2,GOLD)
-    draw_texture_rect_region(PORTRAITS,Rect2(34,y+10,108,108),Rect2(108 if dialogue_speaker=="BELÉN" else 0,0,108,108))
-    _rect(Rect2(148,y+15,1,98),Color("#876447"))
-    _text(dialogue_speaker,164,y+31,16,GOLD)
-    draw_multiline_string(ThemeDB.fallback_font,Vector2(164,y+56),dialogue_text,HORIZONTAL_ALIGNMENT_LEFT,429,16,3,CREAM)
-    _text("Continue   ›",511,y+116,13,GOLD)
+    draw_texture_rect_region(PORTRAITS,Rect2(35,y+9,90,90),Rect2(108 if dialogue_speaker=="BELÉN" else 0,0,108,108))
+    _rect(Rect2(134,y+13,1,82),Color("#876447"))
+    _text(dialogue_speaker,149,y+24,16,GOLD)
+    draw_multiline_string(ThemeDB.fallback_font,Vector2(149,y+45),dialogue_text,HORIZONTAL_ALIGNMENT_LEFT,443,15,3,CREAM)
+    _text("Continue   ›",524,y+99,11,GOLD)
 
 func _overlay() -> void:
     var home := scene_id=="room"
@@ -513,15 +564,20 @@ func _interior() -> void:
     wall(388,105,11,112)
     wall(80,338,217,10)
     wall(349,338,212,10)
-    wall(430,251,124,10)
+    wall(430,248,124,13)
+    bar(438,260,115,3,"774b42")
+    bar(437,261,4,20,"825745")
+    bar(428,279,12,3,"e8b685")
+    bar(428,318,12,3,"e8b685")
+    bar(432,282,3,36,"dab991")
     wall(430,256,8,24)
     wall(430,319,8,20)
     bar(297,333,52,22,"423034")
     cover("deck",298,332,50,21)
     bar(298,333,50,2,"f1cb84")
     bar(121,100,253,2,"e6c497")
-    glass(122,89,139)
-    glass(317,89,58)
+    if player_position.y>=108 or player_position.x>=262:_glass_doors(122,139)
+    if player_position.y>=108 or player_position.x<=317:_glass_doors(317,58)
     glass(418,92,99)
     prop("curtains",412,78)
     prop("curtains",449,78)
@@ -532,7 +588,8 @@ func _interior() -> void:
     place("ficus",108,21)
     place("bistro",185,35)
     place("chair",226,35)
-    place("bag",321,39)
+    if seat_type=="beanbag":layers.append([73,"occupied",0,0])
+    else:place("bag",321,39)
     place("ficus",96,97)
     place("books",91,151)
     place("pot",98,198)
@@ -552,9 +609,17 @@ func _interior() -> void:
     place("counter",91,301)
     place("fridge",207,290)
     prop("volumes",115,191)
+    prop("volumes",361,111)
+    bar(368,138,14,18,"392537")
+    bar(369,139,12,16,"fff0cb")
+    for i in [141,143,145,149,151,153]:bar(371,i,8,1,"a0866b")
+    bar(375,139,1,16,"ba9b7a")
+    bar(368,175,10,3,"281c22")
+    for j in 9:bar(370+j/3,167+j,5,1,"b57945")
+    bar(372,168,1,6,"e4c891")
     place("clock",260,285,335)
-    place("vanity",445,247)
-    place("toilet",483,262)
+    place("vanity",445,245)
+    place("toilet",481,259)
     place("bath",517,262)
     bar(514,262,2,67,"efe5d7")
     bar(516,262,8,67,"abddf640")
@@ -566,23 +631,35 @@ func _interior() -> void:
             draw_colored_polygon(PackedVector2Array([Vector2(x,111),Vector2(x+w,111),Vector2(x+w+26,205),Vector2(x+26,205)]),Color("fff3ac21"))
 
 func _street() -> void:
-    skyline()
-    cover("paving",0,135,640,225)
-    for y in [140,156,312,328]:
-        bar(0,y,640,6,"272533")
-        bar(0,y+1,640,1,"baaf9b")
-    for x in range(0,640,8): bar(x,297,5,3,"ebbc65")
+    draw_texture(MILL if evening else MORNING,Vector2.ZERO)
+    cover("paving",0,155,640,205)
+    bar(0,155,640,21,"3f3741")
+    for x in range(0,640,12):bar(x,156,5,19,"675248")
+    for y in [156,170,312,328]:
+        bar(0,y,640,5,"272533")
+        bar(0,y+1,640,1,"cabfae")
+    for x in range(0,640,8):bar(x,297,5,3,"e7b54f")
     bar(0,302,640,2,"fff0bf")
+    bar(0,178,640,2,"d9b795")
+    for x in [111,290,524]:
+        bar(x,282,27,6,"443f48")
+        for i in range(1,26,3): bar(x+i,283,1,4,"898080")
+    for y in [229,261]:
+        bar(0,y,640,2,"565061")
+        bar(0,y+2,640,1,"a6a0a0")
+    for i in range(0,640,48):
+        bar(i,191,1,103,"49485763")
+        bar(i+3,270+i%11,11,1,"fff5cc2e")
     var time:=fmod(npc_motion,23.0)
     var offset:=0.0
     if time>9 and time<16: offset=-650*pow((time-9)/7.0,2)
     elif time>=16: offset=251*pow((23-time)/7.0,2)
-    bar(0,83,640,1,"211f2e")
-    bar(0,86,640,1,"44394a")
-    prop("tram",401+roundi(offset),94)
+    bar(0,94,640,1,"211f2e")
+    bar(0,97,640,1,"44394a")
+    prop("tram",401+roundi(offset),105)
     prop("tree",-19,62)
-    prop("tree",230,42)
-    prop("tree",568,73)
+    prop("tree",314,65)
+    prop("tree",582,73)
     place("flowers",394,173)
     place("flowers",487,173)
     prop("pot",378,187)
@@ -601,63 +678,129 @@ func _street() -> void:
     for x in [293,351]: bar(x,332,3,28,"ebc479")
 
 
+const MOVE=preload("res://refinement/walk.png")
+const VISITOR=preload("res://refinement/belen.png")
+const POSES=preload("res://refinement/poses.png")
+const CUT=preload("res://refinement/regions.gd").DATA
+const MILL=preload("res://refinement/mill.png")
+const MORNING=preload("res://refinement/millday.png")
+var review_size:=58
+
+func _body(id:String,x:int,y:int) -> void:
+    var r:Array=CUT[id]
+    draw_texture_rect_region(POSES,Rect2(x,y,r[2],r[3]),Rect2(r[0],r[1],r[2],r[3]))
+
+func _figure(tex:Texture2D,p:Vector2,row:int,frame:int) -> void:
+    var w:=roundi(44.0*review_size/58.0)
+    var d:=Rect2(roundf(p.x-w*0.5),roundf(p.y)-review_size+2,w,review_size)
+    draw_texture_rect_region(tex,d,Rect2(44*frame,row*58,44,58))
+
+func _weight(x:int,y:int,w:int,h:int) -> void:
+    LightPass.pool(self,gradient,Vector2(x,y),Vector2(w,h),Color("120d20ac"))
+
+func _pianist() -> void:
+    _weight(332,181,31,11)
+    # Separate the two forearms from the stable head, torso and pedal foot.
+    var r:Array=CUT.play
+    var pos:=Vector2(323,143)
+    var clock:=npc_motion*4.6
+    for part in [Rect2(0,0,31,20),Rect2(0,20,16,7),Rect2(0,27,31,19)]:
+        draw_texture_rect_region(POSES,Rect2(pos+part.position,part.size),Rect2(Vector2(r[0],r[1])+part.position,part.size))
+    for hand in 2:
+        var lift:=sin(clock+0.6) if hand==0 else cos(clock*1.35)
+        var reach:=roundi(sin(clock*0.6+hand*2))
+        var y:=20 if hand==0 else 23
+        for x in range(16,31):
+            var move:=roundi((x-16)/14.0*lift)
+            draw_texture_rect_region(POSES,Rect2(323+x+(reach if x>26 else 0),143+y+move,1,3+hand),Rect2(r[0]+x,r[1]+y,1,3+hand))
+    bar(347,188,3,1,"dfae65")
+
 func _player() -> void:
     var p:=player_position.round()
     if not player_seated:
-        var col:=int(player_anim)%6+1 if player_walking else 0
-        draw_texture_rect_region(HERO,Rect2(p-Vector2(18,46),Vector2(36,48)),Rect2(col*36,player_direction*48,36,48))
+        if rise_time>0 and leaving in ["sofa","bed","bench"]:
+            var at:Vector2={"sofa":Vector2(211,134),"bed":Vector2(446,195),"bench":Vector2(204,177)}[leaving]
+            _body("rise",int(at.x),int(at.y))
+            return
+        _figure(MOVE,p,player_direction,int(player_anim)%6+1 if player_walking else 0)
         return
     match seat_type:
         "sofa":
-            if pose==Pose.LYING: prop("recline",180,138)
-            else: prop("sit",219,138)
+            _weight(222,160,52,16)
+            if pose==Pose.LYING:
+                _weight(211,157,92,24)
+                if pose_time<0.17:_body("elbow",180,129)
+                else:_body("recline",170,136)
+            elif pose_time<0.13:_body("rise",211,134)
+            else:_body("sofa",212,131)
         "bed":
-            if pose==Pose.SEATED: prop("sit",451,203)
+            if pose==Pose.SEATED:
+                _weight(458,218,49,12)
+                _body("rise" if pose_time<0.14 else "edge",446,194)
+            elif pose==Pose.LYING:
+                _weight(456,177,41,81)
+                _body("onbed",447,133)
             else:
-                prop("sleep" if pose==Pose.SLEEPING else "awake",448,135)
-                var r:Array=CELLS.bed
-                var dy:=40 if pose==Pose.SLEEPING else 50
-                draw_texture_rect_region(ATLAS,Rect2(431,116+dy,57,24),Rect2(r[0]+18,r[1]+dy,57,24))
-        "piano":
-            prop("keys",326,151)
-            var shift:=roundi(sin(npc_motion*6.0)*2)
-            bar(348,165+shift,4,2,"efb88e")
-            bar(348,168-shift,4,2,"f9c291")
-        "chair": prop("chairpose",227,37)
-        "beanbag": prop("relax",334,37)
-        "bench": prop("sit",210,184)
+                _body("asleep",446,132)
+                _body("duvet",413,155+roundi(6*maxf(0,1-pose_time*4)))
+        "piano": _pianist()
+        "chair":
+            _weight(242,63,38,13)
+            _body("chair",226,31)
+            draw_texture_rect_region(ATLAS,Rect2(246,55,12,21),Rect2(CELLS.chair[0]+20,CELLS.chair[1]+20,12,21))
+        "beanbag":
+            _weight(346,64,43,22)
+            _body("bag",329,32)
+            draw_texture_rect_region(POSES,Rect2(344,68,31,7),Rect2(CUT.occupied[0]+26,CUT.occupied[1]+25,31,7))
+        "bench":
+            _weight(217,207,54,13)
+            _body("bench",205,174)
+
+func _glass_doors(x:int,w:int) -> void:
+    bar(x,69,w,41,"a6c4da37")
+    bar(x,68,w,3,"342737")
+    bar(x,69,w,1,"f5d6a4")
+    bar(x,106,w,4,"342737")
+    bar(x,106,w,1,"f1c286")
+    bar(x,109,w,1,"c99a67")
+    for j in [x,x+w/2,x+w-3]:
+        bar(j,69,3,40,"3b2e35")
+        bar(j,69,1,39,"e7ba8a")
+        if j<x+w-10:
+            draw_line(Vector2(j+6,99),Vector2(j+24,78),Color("f7fbff49"),2)
+    bar(x+w-7,86,2,11,"eab970")
+    bar(x+5,86,2,11,"eab970")
 
 func _draw() -> void:
     layers.clear()
     if scene_id=="room": _interior()
     else: _street()
-    if not player_seated: LightPass.pool(self,gradient,player_position.round(),Vector2(31,9),Color("#190f20bf"))
-    LightPass.pool(self,gradient,npc_position.round(),Vector2(29,9),Color("#190f20bb"))
+    if not player_seated and rise_time<=0:_weight(int(player_position.x),int(player_position.y),33,9)
+    var talking:=show_dialogue and not play_piano
+    var visitor:=talk_at if talking else npc_position
+    _weight(roundi(visitor.x),roundi(visitor.y),32,9)
     layers.append([player_position.y,"hero",0,0])
-    layers.append([npc_position.y,"visitor",0,0])
+    layers.append([visitor.y,"visitor",0,0])
     layers.sort_custom(func(a,b):return a[0]<b[0])
     for item in layers:
         match item[1]:
             "hero": _player()
             "visitor":
-                var side:="west" if npc_direction==6 else "side"
-                if show_dialogue and not play_piano:
-                    prop("front",roundi(npc_position.x)-8,roundi(npc_position.y)-44)
-                elif npc_walking:
-                    prop(side+str(int(npc_anim)%6),roundi(npc_position.x)-13,roundi(npc_position.y)-45)
-                else:
-                    prop(side,roundi(npc_position.x)-8,roundi(npc_position.y)-44)
+                var direction:=1 if npc_direction==2 else 2
+                if talking:direction=1 if visitor.x<player_position.x else 2
+                _figure(VISITOR,visitor,direction,int(npc_anim)%6+1 if npc_walking and not talking else 0)
+            "occupied": _body("occupied",318,43)
             _: prop(item[1],item[2],item[3])
     if scene_id=="room":
-        if player_position.y<108 and player_position.x<262: glass(122,89,139)
-        if player_position.y<108 and player_position.x>317: glass(317,89,58)
+        if player_position.y<108 and player_position.x<262: _glass_doors(122,139)
+        if player_position.y<108 and player_position.x>317: _glass_doors(317,58)
         if evening:
             bar(0,0,640,360,"290e2815")
             for pt in [Vector2(142,131),Vector2(524,123)]:
-                LightPass.pool(self,gradient,pt,Vector2(167,158),Color("ffb7474a"))
-                LightPass.pool(self,gradient,pt,Vector2(50,49),Color("ffe38b70"))
+                LightPass.pool(self,gradient,pt,Vector2(167,158),Color("ffb74735"))
+                LightPass.pool(self,gradient,pt,Vector2(50,49),Color("ffe38b51"))
     elif evening:
-        bar(0,0,640,360,"1e214035")
+        bar(0,0,640,360,"1e21401f")
         for i in [72,578]:
             LightPass.pool(self,gradient,Vector2(i,132),Vector2(90,90),Color("ffc24a66"))
             LightPass.pool(self,gradient,Vector2(i,224),Vector2(175,75),Color("ffce8844"))

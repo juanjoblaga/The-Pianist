@@ -21,9 +21,9 @@ const ROOM = {
     "piano": Rect2(343,140,48,76),
     "partition": Rect2(383,110,22,108),
     "stool": Rect2(321,168,24,32),
-    "bed": Rect2(408,143,101,86),
+    "bed": Rect2(417,141,94,88),
     "night": Rect2(506,134,41,26),
-    "wardrobe": Rect2(517,160,30,83),
+    "wardrobe": Rect2(508,160,39,83),
     "kitchen": Rect2(95,309,146,27),
     "fridge": Rect2(202,301,47,35),
     "clock": Rect2(255,313,28,23),
@@ -31,16 +31,16 @@ const ROOM = {
     "dining": Rect2(176,243,98,36),
     "chairs_left": Rect2(183,225,32,68),
     "chairs_right": Rect2(232,225,32,68),
-    "bathwall": Rect2(426,250,121,13),
-    "jamb": Rect2(426,260,16,19),
-    "lower_jamb": Rect2(426,319,16,17),
-    "wc": Rect2(479,264,32,35),
-    "basin": Rect2(442,262,37,29),
-    "bath": Rect2(511,262,36,74)
+    "bathwall": Rect2(423,250,124,20),
+    "jamb": Rect2(423,257,21,24),
+    "lower_jamb": Rect2(423,320,21,16),
+    "wc": Rect2(476,260,39,43),
+    "basin": Rect2(439,258,41,43),
+    "bath": Rect2(508,257,39,79)
 }
 const OUTSIDE = {
     "machine": Rect2(318,219,54,7),
-    "bench": Rect2(136,219,142,5),
+    "bench": Rect2(158,219,114,6),
     "post": Rect2(54,219,37,5)
 }
 # Key, approach, reach, seated anchor, facing, contextual actions.
@@ -60,4 +60,28 @@ static func valid(p: Vector2, room: bool) -> bool:
     var shapes := ROOM if room else OUTSIDE
     for key in shapes:
         if shapes[key].has_point(p): return false
+    return true
+
+const EDGES = {
+    "sofa":[Rect2(139,145,140,30),Rect2(143,174,55,30),Rect2(202,214,65,4)],
+    "bed":[Rect2(408,142,99,89)],
+    "piano":[Rect2(323,143,30,74)],
+    "bench":[Rect2(160,218,108,10)],
+    "chair":[Rect2(220,57,39,22)],
+    "beanbag":[Rect2(316,55,54,24)]
+}
+const REACH={"sofa":49,"piano":46,"bed":49,"chair":55,"beanbag":54,"bench":62}
+const HITBOX={
+    "sofa":Rect2(138,116,146,91),"piano":Rect2(320,109,69,105),
+    "bed":Rect2(406,113,102,122),"chair":Rect2(209,28,61,57),
+    "beanbag":Rect2(306,27,73,58),"bench":Rect2(150,162,129,73)
+}
+
+static func clear_ray(p:Vector2,q:Vector2,id:String)->bool:
+    for key in ["sill_west","sill_east","partition","bathwall","jamb","lower_jamb","dining","chairs_left","chairs_right","coffee","stool","sofa","chaise","bed","piano"]:
+        if key==id or (key=="chaise" and id=="sofa") or (key=="stool" and id=="piano"):continue
+        var bounds:Rect2=ROOM[key]
+        var steps:=ceili(p.distance_to(q)/2.0)
+        for i in range(1,steps):
+            if bounds.has_point(p.lerp(q,float(i)/steps)):return false
     return true

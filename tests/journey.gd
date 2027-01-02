@@ -44,6 +44,12 @@ func shot(label: String):
     await RenderingServer.frame_post_draw
     check(root.get_texture().get_image().save_png("res://shots/"+label+".png")==OK,"capture")
 
+func push(dir:Vector2, limit:float):
+    touch(Vector2(70,289)+dir*48,true)
+    for i in 35:g._process(0.016)
+    touch(Vector2(70,289),false)
+    check(absf(g.player_position.dot(dir)-limit)<2.1 and not g.player_walking,"bathroom fixture "+str(limit))
+
 func sit(id: String):
     check(g._target()==id,"expected "+id)
     tap()
@@ -51,14 +57,22 @@ func sit(id: String):
     if g.show_dialogue:
         await shot("piano-dialogue")
         tap()
+    for tick in 14:g._process(0.016)
     await shot(id)
+    if id=="piano" and cycle==0:
+        for i in 10:
+            g._process(0.12)
+            await shot("keys-%02d"%i)
     if id in ["sofa","bed"]:
         tap(Vector2(481,289))
         check(g.pose==g.Pose.LYING,"lying")
+        await shot(id+"-start")
+        g._process(0.25)
         await shot(id+"-lying")
         if id=="bed":
             tap(Vector2(481,289))
             check(g.pose==g.Pose.SLEEPING,"sleep")
+            g._process(0.28)
             await shot("duvet")
     tap()
     check(not g.player_seated and g._try_position(g.player_position),"exit "+id)
@@ -80,6 +94,10 @@ func run():
     g.set_process(false)
     await shot("opening")
     tap()
+    for size in [48,54,58,62]:
+        g.review_size=size
+        await shot("scale-"+str(size))
+    g.review_size=58
     await shot("evening")
     tap(Vector2(532,28))
     await shot("day")
@@ -93,7 +111,25 @@ func run():
         touch(Vector2(70,240),true)
         g._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
         check(g.joystick_vec==Vector2.ZERO and g.control_joystick_id==-1,"pause")
+        for i in 8:
+            var dir:=Vector2.DOWN.rotated(i*PI/4)
+            touch(Vector2(70,289)+dir*48,true)
+            g._process(0.065)
+            await shot("direction-"+str(i))
+            touch(Vector2(70,289),false)
         walk(411,302)
+        tap()
+        check(g.show_dialogue and g.talk_at.distance_to(g.player_position)>=32,"talk at home")
+        await shot("home-talk")
+        tap()
+        walk(461,314)
+        push(Vector2.UP,-301)
+        walk(461,314)
+        walk(492,314)
+        push(Vector2.UP,-303)
+        walk(492,314)
+        push(Vector2.RIGHT,508)
+        check(g._target()=="","through bathroom wall")
         walk(492,304)
         await shot("bathroom")
         walk(502,308)
@@ -144,6 +180,14 @@ func run():
         walk(337,320)
         await door()
         await shot("station")
+        tap(Vector2(532,28))
+        await shot("station-day")
+        tap(Vector2(532,28))
+        if cycle==0:
+            while fmod(g.npc_motion,23)>9.2 or fmod(g.npc_motion,23)<9.0:g._process(0.10)
+            for i in 15:
+                for j in 5:g._process(0.09)
+                await shot("tram-%02d"%i)
         walk(219,232)
         await sit("bench")
         walk(312,290)
