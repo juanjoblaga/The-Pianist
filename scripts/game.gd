@@ -175,14 +175,19 @@ func _switch_location() -> void:
 
 func _target() -> String:
     if player_seated: return seat_type
-    if player_position.distance_to(npc_position)<55.0: return 'belen'
+    var candidates: Array = [["belen", npc_position, 55.0]]
     if scene_id == 'room':
-        if player_position.distance_to(Vector2(270, 218))<52.0: return 'sofa'
-        if player_position.distance_to(Vector2(318, 221))<49.0: return 'piano'
-        if player_position.distance_to(Vector2(430, 236))<50.0: return 'bed'
+        candidates.append_array([["sofa", Vector2(270, 218), 52.0], ["piano", Vector2(318, 221), 49.0], ["bed", Vector2(430, 236), 50.0]])
     else:
-        if player_position.distance_to(Vector2(219, 232))<57.0: return 'bench'
-    return ''
+        candidates.append(["bench", Vector2(219, 232), 57.0])
+    var best := ""
+    var best_distance := INF
+    for candidate in candidates:
+        var distance := player_position.distance_to(candidate[1])
+        if distance < candidate[2] and distance < best_distance:
+            best = candidate[0]
+            best_distance = distance
+    return best
 
 func _act() -> void:
     if not started:
