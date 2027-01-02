@@ -40,6 +40,11 @@ It does not authorize importing previous-game code or artwork.
 | E05 | New Islington assembled scene | NOT STARTED | Only approved assets. |
 | U01 | HUD and dialogue interface | NOT STARTED | Review after character/palette reference. |
 
+## Approved direction and outstanding C01 review
+- User selected the **second** character-design concept: curly brown hair, black open-collar clothing, expressive but natural proportions.
+- A follow-up visual review board shows eight facings, a rightward walk concept, sofa/piano/bed poses, and expressive portraits. This is **concept artwork only**. It must not be used directly as a spritesheet: source frame dimensions, transparency, exact tile alignment, alpha, repeated facial identity, orientation and physical animation have not been verified.
+- Review and separately approve movement and sitting frames before producing/importing final 48×64 directional sprites.
+
 ## QA checklist for each approved asset
 1. Exact native dimensions and transparent pixel edges.
 2. Same outline size, pixel density, perspective, palette and direction of light.
