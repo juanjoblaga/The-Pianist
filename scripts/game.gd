@@ -29,7 +29,19 @@ var player_position := Vector2(340, 283)
 var player_direction := 0
 var player_anim := 0.0
 var player_walking := false
-var player_seated := false
+const Layout = preload("res://scripts/layout.gd")
+enum Pose { FREE, SEATED, LYING, SLEEPING, PLAYING }
+var pose := Pose.FREE
+var debug_navigation := false
+# Compatibility accessors for the existing M2 regression harness.
+var player_seated: bool:
+    get: return pose != Pose.FREE
+    set(value): pose = Pose.SEATED if value else Pose.FREE
+var play_piano: bool:
+    get: return pose == Pose.PLAYING
+    set(value):
+        if value: pose = Pose.PLAYING
+        elif pose == Pose.PLAYING: pose = Pose.FREE
 var seat_type := ''
 var seat_return_position := Vector2(340, 283)
 var npc_position := Vector2(408, 282)
@@ -49,7 +61,7 @@ var mouse_joystick := false
 var transition_lock := 0.0
 var sound_on := true
 var show_help := false
-var play_piano := false
+var waiting_release := false
 var toast := ''
 var toast_seconds := 0.0
 var dialogue_count := 0
@@ -78,26 +90,18 @@ func _move_with_collision(displacement: Vector2) -> void:
     var steps := maxi(1, ceili(displacement.length() / 4.0))
     var step := displacement / float(steps)
     for i in range(steps):
-        if _try_position(player_position + Vector2(step.x, 0)):
+        if _can_step(player_position + Vector2(step.x, 0)):
             player_position.x += step.x
-        if _try_position(player_position + Vector2(0, step.y)):
+        if _can_step(player_position + Vector2(0, step.y)):
             player_position.y += step.y
 
 func _try_position(at: Vector2) -> bool:
-    if scene_id == 'room':
-        if at.x < 73.0 or at.x > 571.0 or at.y < 115.0 or at.y > 335.0: return false
-        if Rect2(96, 142, 165, 75).has_point(at): return false   # sofa
-        if Rect2(150, 195, 101, 43).has_point(at): return false   # coffee table
-        if Rect2(333, 119, 98, 117).has_point(at): return false   # piano
-        if Rect2(436, 120, 139, 120).has_point(at): return false  # bed
-        if Rect2(65, 256, 169, 65).has_point(at): return false   # kitchen
-        if Rect2(239, 248, 87, 52).has_point(at): return false   # dining table
-        if Rect2(435, 246, 157, 85).has_point(at): return false  # bathroom
-    else:
-        if at.x < 55.0 or at.x > 586.0 or at.y < 219.0 or at.y > 334.0: return false
-        if Rect2(317, 158, 53, 65).has_point(at): return false   # ticket machine
-        if at.distance_to(npc_position) < 27.0: return false
-    return true
+    return Layout.valid(at,scene_id == "room") and (scene_id == "room" or at.distance_squared_to(npc_position) >= 27*27)
+
+func _can_step(at: Vector2) -> bool:
+    if _try_position(at): return true
+    # A loaded or interrupted game may start in contact. Only allow separation.
+    return scene_id == "courtyard" and player_position.distance_squared_to(npc_position) < 729 and at.distance_squared_to(npc_position) > player_position.distance_squared_to(npc_position) and Layout.valid(at,false)
 
 func _process(delta: float) -> void:
     if not started: return
@@ -109,16 +113,21 @@ func _process(delta: float) -> void:
         queue_redraw()
         return
     var v := _move_vector()
+    if waiting_release:
+        if v.length() <= 0.14: waiting_release = false
+        v = Vector2.ZERO
     player_walking = not player_seated and v.length() > 0.14
     if player_seated and v.length() > 0.23:
         _stand_up()
         player_walking = true
     if player_walking:
         player_direction = _dir_from_vector(v)
-        player_anim += delta*9.0
+
         var before := player_position
         _move_with_collision(v * minf(delta, 0.1) * MOVE_SPEED)
-        player_walking = player_position.distance_squared_to(before) > 0.0001
+        var travel := player_position.distance_to(before)
+        player_walking = travel > 0.001
+        player_anim = fmod(player_anim + travel/12.5,6.0) if player_walking else 0.0
     else:
         player_anim = 0.0
     npc_motion += delta
@@ -127,15 +136,18 @@ func _process(delta: float) -> void:
         var amplitude := 15.0 if scene_id == 'room' else 22.0
         var target_x := center_x + sin(npc_motion*0.43)*amplitude
         var diff := target_x - npc_position.x
-        npc_walking = absf(diff)>1.3
-        npc_position.x += clampf(diff,-17.0*delta,17.0*delta)
+        var next := npc_position + Vector2(clampf(diff,-17.0*delta,17.0*delta),0)
+        var keep_clear := seat_return_position if player_seated else player_position
+        var distance := next.distance_to(keep_clear)
+        npc_walking = absf(diff)>0.05 and (distance >= 28 or distance > npc_position.distance_to(keep_clear))
+        if npc_walking: npc_position = next
         if npc_walking:
             npc_direction = 2 if diff>0 else 6
             npc_anim += delta*8.0
         else:
             npc_direction = 6
             npc_anim = 0.0
-    if transition_lock <= 0.0 and player_position.y > 329.0 and absf(player_position.x-323)<26.0:
+    if transition_lock <= 0.0 and not player_seated and Layout.EXIT.has_point(player_position):
         if v.y > 0.1: _switch_location()
     queue_redraw()
 
@@ -184,6 +196,8 @@ func _switch_location() -> void:
     npc_position = Vector2(402, 280) if scene_id=='room' else Vector2(400, 278)
     npc_direction = 6
     transition_lock = 1.0
+    waiting_release = _move_vector().length()>0.14
+    show_help = false
     show_dialogue = false
     toast = 'NEW ISLINGTON' if scene_id=='courtyard' else 'THE APARTMENT'
     toast_seconds = 2.4
@@ -191,17 +205,24 @@ func _switch_location() -> void:
 func _target() -> String:
     if player_seated: return seat_type
     var candidates: Array = [["belen", npc_position, 55.0]]
-    if scene_id == 'room':
-        candidates.append_array([["sofa", Vector2(270, 218), 52.0], ["piano", Vector2(318, 221), 49.0], ["bed", Vector2(430, 236), 50.0]])
-    else:
-        candidates.append(["bench", Vector2(219, 232), 57.0])
+    for id in Layout.seats(scene_id=="room"):
+        var spec: Array = Layout.SEATS[id]
+        if scene_id == "room" and (id in ["chair","beanbag"]) != (player_position.y < 86): continue
+        if id=="bed" and player_position.y>=253 and player_position.x>=433: continue
+        candidates.append([id,spec[0],spec[1]])
+    if scene_id=="room" and player_position.y>=219 and player_position.y<253:
+        candidates.append(["sofa",Vector2(141,222),36])
+        candidates.append(["piano",Vector2(384,229),33])
+        candidates.append(["bed",Vector2(538,241),42])
     var best := ""
     var best_distance := INF
     for candidate in candidates:
         var distance := player_position.distance_to(candidate[1])
-        if distance < candidate[2] and distance < best_distance:
+        var facing := Vector2.DOWN.rotated(-player_direction*PI/4)
+        var score := distance - 5*facing.dot(player_position.direction_to(candidate[1]))
+        if distance < candidate[2] and score < best_distance:
             best = candidate[0]
-            best_distance = distance
+            best_distance = score
     return best
 
 func _act() -> void:
@@ -232,39 +253,46 @@ func _act() -> void:
                 dialogue_text = 'You came all this way?\nKeep me company for a minute.'
                 portrait_kind = 'smoking'
             show_dialogue = true
-        'sofa', 'bench', 'bed':
+        'sofa','bed','bench','chair','beanbag','piano':
+            var spec: Array = Layout.SEATS[target]
             seat_return_position = player_position
-            player_seated = true
             seat_type = target
-            player_position = Vector2(197, 200) if target=='sofa' else (Vector2(224, 214) if target=='bench' else Vector2(513, 195))
-            player_direction = 0
-            toast = 'A moment to rest.'
-            toast_seconds = 1.8
-        'piano':
-            seat_return_position = player_position
-            player_seated = true
-            seat_type = target
-            player_position = Vector2(326, 211)
-            player_direction = 2
-            play_piano = true
-            dialogue_speaker = 'THE PIANIST'
-            dialogue_text = 'One phrase. Just one more.\nMaybe this time it will sing.'
-            portrait_kind = 'thoughtful'
-            show_dialogue = true
+            pose = Pose.PLAYING if target=="piano" else Pose.SEATED
+            player_position = spec[2]
+            player_direction = spec[3]
+            waiting_release = _move_vector().length()>0.14
+            if play_piano:
+                dialogue_speaker = 'THE PIANIST'
+                dialogue_text = 'One phrase. Just one more.\nMaybe this time it will sing.'
+                portrait_kind = 'thoughtful'
+                show_dialogue = true
         _:
             toast = 'Move closer to something.'
             toast_seconds = 1.4
+
+func _secondary() -> String:
+    if not player_seated: return ""
+    var actions: Array = Layout.SEATS[seat_type][4]
+    var index := int(pose)-int(Pose.SEATED)
+    return actions[index] if index>=0 and index<actions.size() else ""
+
+func _rest() -> void:
+    if show_help or show_dialogue or _secondary()=="": return
+    pose = Pose.LYING if pose==Pose.SEATED else Pose.SLEEPING
+    _reset_touch_input()
 
 func _press_at(pos: Vector2) -> void:
     if not started:
         started = true
         return
     if show_help or show_dialogue:
+        _reset_touch_input()
         show_help = false
         show_dialogue = false
         return
-    if pos.x>526 and pos.y>240:
+    if pos.distance_to(Vector2(580,288))<49:
         _act()
+    elif pos.distance_to(Vector2(481,289))<42: _rest()
     elif pos.x>543 and pos.y<59:
         _reset_touch_input()
         show_help = true
@@ -275,6 +303,8 @@ func _input(event: InputEvent) -> void:
     if event is InputEventKey and event.pressed and not event.echo:
         match event.keycode:
             KEY_ENTER, KEY_SPACE, KEY_E: _act()
+            KEY_F3: debug_navigation = not debug_navigation
+            KEY_R: _rest()
             KEY_ESCAPE:
                 if show_dialogue: show_dialogue = false
                 elif show_help: show_help = false
@@ -330,63 +360,108 @@ func _draw_actor(sprite:Texture2D, idle:Texture2D, seated:Texture2D, pos:Vector2
         draw_texture_rect_region(idle,Rect2(xx,yy,48,64),Rect2(0,dir*64,48,64))
 
 func _render_hud() -> void:
-    _rect(Rect2(10,9,306,39),Color(0.11,0.12,0.18,0.86))
-    draw_rect(Rect2(10,9,306,39),Color('#e6b365aa'),false,1)
-    _text('THE PIANIST',21,30,19,GOLD)
-    _text('NEW BEGINNING',166,29,15,CREAM)
-    _rect(Rect2(11,51,128,26),SHADE)
-    _text('APARTMENT' if scene_id=='room' else 'NEW ISLINGTON',19,70,15,GOLD)
-    _rect(Rect2(545,12,86,33),SHADE)
-    _text('?  HELP',555,35,17,CREAM)
-    _rect(Rect2(11,79,72,29),SHADE)
-    _text('SOUND' if sound_on else 'MUTED',18,99,15,CREAM)
+    _rect(Rect2(12,10,64,25),SHADE)
+    _text("Sound" if sound_on else "Muted",21,27,13,GOLD)
+    _rect(Rect2(560,10,66,25),SHADE)
+    _text("Help  ?",570,27,13,GOLD)
 
 func _render_controls() -> void:
-    draw_circle(Vector2(70,290),47,Color('#272831af'))
-    draw_arc(Vector2(70,290),47,0,TAU,40,Color('#e9dfc9aa'),2.0)
-    draw_circle(Vector2(70,290)+joystick_vec*18,19,Color('#e9dfc9b9'))
-    draw_circle(Vector2(569,289),46,Color('#272831bc'))
-    draw_arc(Vector2(569,289),46,0,TAU,40,Color('#e6b365dd'),2.0)
-    _text('ACT',549,295,21,CREAM)
-    if _target()!='' or player_seated:
-        var label_text := 'STAND' if player_seated else ('TALK' if _target()=='belen' else ('PLAY' if _target()=='piano' else 'SIT'))
-        _rect(Rect2(293,323,100,27),SHADE)
-        _text(label_text,310,343,15,GOLD)
+    var stick := Vector2(70,289)
+    var action := Vector2(580,288)
+    var name_tag := "Stand" if player_seated else str({"belen":"Talk","piano":"Play","":"Act"}.get(_target(),"Sit"))
+    draw_circle(stick,41,Color("#19182641"))
+    draw_arc(stick,41,0,TAU,64,Color("#ffefd889"),1)
+    draw_circle((stick+joystick_vec*24).round(),15,Color("#ffffee70"))
+    draw_circle(action,34,Color("#18172588"))
+    draw_arc(action,34,0,TAU,64,GOLD,1)
+    _text(name_tag,action.x-ThemeDB.fallback_font.get_string_size(name_tag,0,-1,15).x/2,294,15)
+    var extra := _secondary()
+    if extra!="":
+        _rect(Rect2(439,270,84,38),SHADE)
+        draw_rect(Rect2(439,270,84,38),GOLD,false)
+        _text(extra,481-ThemeDB.fallback_font.get_string_size(extra,0,-1,15).x/2,294,15,GOLD)
 
 func _render_dialogue() -> void:
-    _rect(Rect2(18,211,605,137),Color('#222733f7'))
-    draw_rect(Rect2(18,211,605,137),GOLD,false,3)
-    _rect(Rect2(26,220,116,118),Color('#4c5369'))
-    draw_rect(Rect2(26,220,116,118),GOLD,false,1)
-    if dialogue_speaker=='BELÉN':
-        draw_texture_rect(FACE_VISITOR_SMOKING if portrait_kind=='smoking' else FACE_VISITOR,Rect2(31,225,106,108),false)
+    var y := 13 if player_position.y > 208 else 216
+    _rect(Rect2(23,y,594,128),Color("#171925fa"))
+    draw_rect(Rect2(27,y+4,586,120),Color("#b18958"),false)
+    for x in [27,613]:
+        for dy in [4,124]:
+            draw_circle(Vector2(x,y+dy),2,GOLD)
+    var face := FACE_PLAYER
+    if dialogue_speaker=="BELÉN":
+        face = FACE_VISITOR_SMOKING if portrait_kind=="smoking" else FACE_VISITOR
+    draw_texture_rect(face,Rect2(34,y+10,108,108),false)
+    _rect(Rect2(148,y+15,1,98),Color("#876447"))
+    _text(dialogue_speaker,164,y+31,16,GOLD)
+    draw_multiline_string(ThemeDB.fallback_font,Vector2(164,y+56),dialogue_text,HORIZONTAL_ALIGNMENT_LEFT,429,16,3,CREAM)
+    _text("Continue   ›",511,y+114,13,GOLD)
+
+func _overlay() -> void:
+    var home := scene_id=="room"
+    draw_rect(Layout.HOME if home else Layout.STREET,Color("#3fff8738"))
+    var shapes := Layout.ROOM if home else Layout.OUTSIDE
+    for key in shapes:
+        draw_rect(shapes[key],Color("#f233448a"))
+    for id in Layout.seats(home):
+        var spec: Array=Layout.SEATS[id]
+        draw_arc(spec[0],spec[1],0,TAU,48,Color.YELLOW,1)
+    draw_circle(npc_position,27,Color("#ff345548"))
+    draw_arc(npc_position,55,0,TAU,48,Color.YELLOW,1)
+    draw_rect(Layout.EXIT,Color.CYAN)
+    draw_circle(player_position,3,Color.WHITE)
+
+func _floor() -> void:
+    if scene_id!="room":
+        draw_texture(BG_COURT,Vector2.ZERO)
+        return
+    draw_texture(BG_ROOM,Vector2.ZERO)
+    # Open a continuous plank threshold through the baked sill.
+    for y in [75,88,101]:
+        draw_texture_rect_region(BG_ROOM,Rect2(265,y,70,13),Rect2(265,286,70,13))
+    draw_texture_rect_region(BG_ROOM,Rect2(265,75,70,5),Rect2(196,74,70,5))
+    # Clear the left jamb between the WC and the door. Reuse the current tile.
+    for x in range(433,478,8):
+        draw_texture_rect_region(BG_ROOM,Rect2(x,298,8,19),Rect2(484,292,8,19))
+    _rect(Rect2(433,279,7,38),Color("#ad9077"))
+    _rect(Rect2(433,279,2,38),Color("#e4c195"))
+
+func _player() -> void:
+    if pose==Pose.LYING or pose==Pose.SLEEPING:
+        # Temporary blocking with existing M2 sprite until authored poses are approved.
+        var on_bed := seat_type=="bed"
+        draw_set_transform(Vector2(507,161) if on_bed else Vector2(151,184),0 if on_bed else -PI/2)
+        draw_texture_rect_region(PIANIST_IDLE,Rect2(-24,0,48,64),Rect2(0,0,48,64))
+        draw_set_transform(Vector2.ZERO)
+        if pose==Pose.SLEEPING:
+            draw_texture_rect_region(BG_ROOM,Rect2(478,194,61,34),Rect2(478,194,61,34))
+    elif play_piano:
+        _draw_actor(PIANIST_WALK,PIANIST_IDLE,PIANIST_SIT,Vector2(370,228),4,0,false,false)
+        draw_texture_rect_region(BG_ROOM,Rect2(325,216,42,15),Rect2(325,216,42,15))
     else:
-        draw_texture_rect(FACE_PLAYER,Rect2(31,225,106,108),false)
-    _text(dialogue_speaker,157,243,23,GOLD)
-    var lines := dialogue_text.split('\n')
-    for i in range(lines.size()): _text(lines[i],159,281+i*28,17,CREAM)
-    _text('TAP / ACT TO CONTINUE',397,333,14,MIST)
+        _draw_actor(PIANIST_WALK,PIANIST_IDLE,PIANIST_SIT,player_position,player_direction,player_anim,player_seated,player_walking)
+    if scene_id=="room":
+        for cut in [Rect2(168,203,67,33),Rect2(239,247,85,47),Rect2(72,265,146,42),Rect2(435,126,141,111),Rect2(347,120,71,99),Rect2(107,145,151,55)]:
+            if player_position.y<cut.end.y and absf(player_position.x-cut.get_center().x)<cut.size.x/2+24:
+                draw_texture_rect_region(BG_ROOM,cut,cut)
 
 func _draw() -> void:
-    draw_texture(BG_ROOM if scene_id=='room' else BG_COURT,Vector2.ZERO)
-    # One world camera, matching art size; depth order only by feet, no opaque patches.
-    if player_position.y <= npc_position.y:
-        _draw_actor(PIANIST_WALK,PIANIST_IDLE,PIANIST_SIT,player_position,player_direction,player_anim,player_seated,player_walking)
-        _draw_actor(BELEN_WALK,BELEN_IDLE,BELEN_SIT,npc_position,npc_direction,npc_anim,npc_seated,npc_walking)
-    else:
-        _draw_actor(BELEN_WALK,BELEN_IDLE,BELEN_SIT,npc_position,npc_direction,npc_anim,npc_seated,npc_walking)
-        _draw_actor(PIANIST_WALK,PIANIST_IDLE,PIANIST_SIT,player_position,player_direction,player_anim,player_seated,player_walking)
+    _floor()
+    if player_position.y <= npc_position.y: _player()
+    _draw_actor(BELEN_WALK,BELEN_IDLE,BELEN_SIT,npc_position,npc_direction,npc_anim,npc_seated,npc_walking)
+    if player_position.y > npc_position.y: _player()
+    if debug_navigation: _overlay()
     _render_hud()
     if not started:
         _rect(Rect2(128,91,386,169),Color('#272831f5'))
         draw_rect(Rect2(128,91,386,169),GOLD,false,2)
         _text('THE PIANIST',225,138,29,GOLD)
-        _text('ONE WORLD  ·  ONE ART LANGUAGE',160,177,17,CREAM)
-        _text('Milestone 2  —  Visual quality scene',181,199,15,MIST)
+        _text('              NEW BEGINNING',160,177,17,CREAM)
+        _text('        Manchester   ·   0.3.0 dev',181,199,15,MIST)
         _rect(Rect2(257,215,132,34),Color('#527976'))
         _text('START',294,239,20,CREAM)
         return
-    _render_controls()
+    if not show_dialogue and not show_help: _render_controls()
     if toast_seconds>0.0 and not show_dialogue:
         _rect(Rect2(207,53,235,31),SHADE)
         _text(toast,217,76,15,CREAM)
@@ -399,5 +474,5 @@ func _draw() -> void:
         _text('Move: touch joystick or WASD / arrow keys',111,130,17,CREAM)
         _text('Interact: ACT, E, Space or Enter',111,159,17,CREAM)
         _text('Walk south through the doorway to switch areas.',111,189,16,CREAM)
-        _text('Sit on the sofa, bench or bed. Play the piano.',111,219,16,CREAM)
-        _text('Talk to Belén. Tap anywhere to close.',111,248,16,CREAM)
+        _text('Sofa or bed: tap Lie down or press R. R again to sleep.',111,219,16,CREAM)
+        _text('Balcony north · Bathroom east · Tap to close.',111,248,16,CREAM)

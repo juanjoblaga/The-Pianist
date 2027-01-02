@@ -24,3 +24,19 @@ jobs:
           cat interaction.log
           grep -q INTERACTION_REGRESSION_OK interaction.log
           if grep -q 'SCRIPT ERROR' interaction.log; then exit 1; fi
+      - name: Play two full journeys and capture native frames
+        shell: bash
+        run: |
+          set -eo pipefail
+          if ! command -v xvfb-run || ! command -v xauth; then
+            apt-get update && apt-get install -y xvfb xauth libgl1-mesa-dri
+          fi
+          timeout 90s xvfb-run -a godot --audio-driver Dummy --rendering-method gl_compatibility --script tests/journey.gd -- --capture 2>&1 | tee journey.log
+          grep -q JOURNEY_OK journey.log
+          if grep -q 'SCRIPT ERROR' journey.log; then exit 1; fi
+          test -s shots/belen.png
+          for shot in shots/*.png; do echo "FRAME $shot $(base64 -w0 "$shot")"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: journey-frames
+          path: shots/*.png
