@@ -74,5 +74,31 @@ func _run() -> void:
         push_error("Small analog drift changed direction")
         quit(1)
         return
+    # A second finger must not steal or release the active joystick.
+    game.show_help = false
+    game.show_dialogue = false
+    for i in range(20):
+        var first := InputEventScreenTouch.new()
+        first.index = 1
+        first.position = Vector2(110, 289)
+        first.pressed = true
+        game._input(first)
+        var second := InputEventScreenTouch.new()
+        second.index = 2
+        second.position = Vector2(30, 289)
+        second.pressed = true
+        game._input(second)
+        second.pressed = false
+        game._input(second)
+        if game.control_joystick_id != 1 or game.joystick_vec.x <= 0.0:
+            push_error("Secondary touch stole joystick")
+            quit(1)
+            return
+        first.pressed = false
+        game._input(first)
+        if game.control_joystick_id != -1 or game.joystick_vec != Vector2.ZERO:
+            push_error("Joystick release left stale movement")
+            quit(1)
+            return
     print("INTERACTION_REGRESSION_OK")
     quit(0)
