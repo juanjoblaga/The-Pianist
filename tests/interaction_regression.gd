@@ -54,5 +54,25 @@ func _run() -> void:
             push_error("Scene transition left invalid state")
             quit(1)
             return
+    # A long movement must not tunnel through the dining table.
+    if game.scene_id != "room":
+        game._switch_location()
+    game.player_position = Vector2(332, 275)
+    game._move_with_collision(Vector2(-120, 0))
+    if game.player_position.x < 326.0 or not game._try_position(game.player_position):
+        push_error("Movement tunneled through dining table")
+        quit(1)
+        return
+    # Verify all eight compass directions, including unequal analog axes.
+    for i in range(8):
+        var angle := i * PI / 4.0
+        if game._dir_from_vector(Vector2(sin(angle), cos(angle))) != i:
+            push_error("Incorrect compass direction " + str(i))
+            quit(1)
+            return
+    if game._dir_from_vector(Vector2(0.05, 1.0)) != 0:
+        push_error("Small analog drift changed direction")
+        quit(1)
+        return
     print("INTERACTION_REGRESSION_OK")
     quit(0)
