@@ -59,7 +59,7 @@ func _run() -> void:
         game._switch_location()
     game.player_position = Vector2(332, 275)
     game._move_with_collision(Vector2(-120, 0))
-    if game.player_position.x < 326.0 or not game._try_position(game.player_position):
+    if game.player_position.x < 274.0 or not game._try_position(game.player_position):
         push_error("Movement tunneled through dining table")
         quit(1)
         return

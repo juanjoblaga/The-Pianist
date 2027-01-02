@@ -7,7 +7,7 @@ run/quit_on_go_back=false
 config/name="The Pianist: New Beginning"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
-config/description="New Islington · Development candidate 0.3.2"
+config/description="New Islington · Visual preview 0.4.0"
 config/icon="res://assets/icon.png"
 
 [display]

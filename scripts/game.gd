@@ -1,5 +1,5 @@
 extends Node2D
-## The Pianist: New Beginning / 0.3.2 development candidate.
+## The Pianist: New Beginning / 0.4.0 visual preview.
 ## Original Godot implementation, unified 32px tiles, 48x64 actors, 192px portraits.
 ## Assets are constructed from one reusable palette/rig/prop library; no legacy game assets.
 
@@ -12,18 +12,6 @@ const CREAM = Color('#fff0d4')
 const GOLD = Color('#e6b365')
 const MIST = Color('#9fb4ba')
 const SHADE = Color(0.10, 0.13, 0.18, 0.94)
-const BG_ROOM = preload('res://assets/room.png')
-const BG_COURT = preload('res://assets/courtyard.png')
-const PIANIST_WALK = preload('res://assets/pianist_walk.png')
-const PIANIST_IDLE = preload('res://assets/pianist_idle.png')
-const PIANIST_SIT = preload('res://assets/pianist_sit.png')
-const BELEN_WALK = preload('res://assets/belen_walk.png')
-const BELEN_IDLE = preload('res://assets/belen_idle.png')
-const BELEN_SIT = preload('res://assets/belen_sit.png')
-const FACE_PLAYER = preload('res://assets/pianist_thoughtful.png')
-const FACE_VISITOR = preload('res://assets/belen_happy.png')
-const FACE_VISITOR_SMOKING = preload('res://assets/belen_smoking.png')
-
 var scene_id := 'room'
 var player_position := Vector2(340, 283)
 var player_direction := 0
@@ -228,12 +216,12 @@ func _target() -> String:
         candidates.append(["belen", npc_position, 55.0])
     for id in Layout.seats(scene_id=="room"):
         var spec: Array = Layout.SEATS[id]
-        if scene_id == "room" and (id in ["chair","beanbag"]) != (player_position.y < 92): continue
+        if scene_id == "room" and (id in ["chair","beanbag"]) != (player_position.y < 102): continue
         if id=="bed" and player_position.y>=253 and player_position.x>=433: continue
         candidates.append([id,spec[0],spec[1]])
-    if scene_id=="room" and player_position.y>=219 and player_position.y<253:
-        candidates.append(["sofa",Vector2(141,222),36])
-        candidates.append(["piano",Vector2(384,229),33])
+    if scene_id=="room" and player_position.y>=170 and player_position.y<253:
+        candidates.append(["sofa",Vector2(173,209),39])
+        candidates.append(["piano",Vector2(316,177),39])
         candidates.append(["bed",Vector2(538,241),42])
     var best := ""
     var best_distance := INF
@@ -339,7 +327,8 @@ func _press_at(pos: Vector2) -> void:
     if pos.distance_to(Vector2(580,288))<49:
         _act()
     elif pos.distance_to(Vector2(481,289))<42: _rest()
-    elif pos.x>543 and pos.y<59:
+    elif pos.distance_to(Vector2(532,28))<24: evening = not evening
+    elif pos.x>553 and pos.y<59:
         _reset_touch_input()
         show_help = true
     elif pos.x<82 and pos.y<58:
@@ -389,22 +378,13 @@ func _rect(r: Rect2,c: Color) -> void:
 func _text(s:String,x:float,y:float,size:int=16,tint:Color=CREAM) -> void:
     draw_string(ThemeDB.fallback_font,Vector2(x,y),s,HORIZONTAL_ALIGNMENT_LEFT,-1,size,tint)
 
-func _draw_actor(sprite:Texture2D, idle:Texture2D, seated:Texture2D, pos:Vector2, dir:int, anim:float, sitting:bool, walking:bool) -> void:
-    var xx := roundf(pos.x)-24.0
-    var yy := roundf(pos.y)-62.0
-    if sitting:
-        draw_texture_rect(seated,Rect2(xx,yy,48,64),false)
-    elif walking:
-        var idx := int(anim)%FRAME_COUNT
-        draw_texture_rect_region(sprite,Rect2(xx,yy,48,64),Rect2(idx*48,dir*64,48,64))
-    else:
-        draw_texture_rect_region(idle,Rect2(xx,yy,48,64),Rect2(0,dir*64,48,64))
-
 func _render_hud() -> void:
-    _rect(Rect2(12,10,64,25),SHADE)
-    _text("Sound" if sound_on else "Muted",21,27,13,GOLD)
-    _rect(Rect2(560,10,66,25),SHADE)
-    _text("Help  ?",570,27,13,GOLD)
+    for pt in [Vector2(36,28),Vector2(532,28),Vector2(593,28)]:
+        draw_circle(pt,16,Color("#151420c8"))
+        draw_arc(pt,16,0,TAU,32,Color("#cba977ad"),1)
+    _text("♪" if sound_on else "×",30,34,17,GOLD)
+    _text("☼" if evening else "☽",525,34,16,CREAM)
+    _text("?",589,34,16,CREAM)
 
 func _render_controls() -> void:
     var stick := Vector2(70,289)
@@ -413,7 +393,7 @@ func _render_controls() -> void:
     draw_circle(stick,41,Color("#19182641"))
     draw_arc(stick,41,0,TAU,64,Color("#ffefd889"),1)
     draw_circle((stick+joystick_vec*24).round(),15,Color("#ffffee70"))
-    draw_circle(action,34,Color("#18172588"))
+    draw_circle(action,34,Color("#18172564"))
     draw_arc(action,34,0,TAU,64,GOLD,1)
     _text(name_tag,action.x-ThemeDB.fallback_font.get_string_size(name_tag,0,-1,15).x/2,294,15)
     var extra := _secondary()
@@ -429,14 +409,11 @@ func _render_dialogue() -> void:
     for x in [27,613]:
         for dy in [4,124]:
             draw_circle(Vector2(x,y+dy),2,GOLD)
-    var face := FACE_PLAYER
-    if dialogue_speaker=="BELÉN":
-        face = FACE_VISITOR_SMOKING if portrait_kind=="smoking" else FACE_VISITOR
-    draw_texture_rect(face,Rect2(34,y+10,108,108),false)
+    draw_texture_rect_region(PORTRAITS,Rect2(34,y+10,108,108),Rect2(108 if dialogue_speaker=="BELÉN" else 0,0,108,108))
     _rect(Rect2(148,y+15,1,98),Color("#876447"))
     _text(dialogue_speaker,164,y+31,16,GOLD)
     draw_multiline_string(ThemeDB.fallback_font,Vector2(164,y+56),dialogue_text,HORIZONTAL_ALIGNMENT_LEFT,429,16,3,CREAM)
-    _text("Continue   ›",511,y+114,13,GOLD)
+    _text("Continue   ›",511,y+118,13,GOLD)
 
 func _overlay() -> void:
     var home := scene_id=="room"
@@ -452,72 +429,222 @@ func _overlay() -> void:
     draw_rect(Layout.EXIT,Color.CYAN)
     draw_circle(player_position,3,Color.WHITE)
 
-func _floor() -> void:
-    if scene_id!="room":
-        draw_texture(BG_COURT,Vector2.ZERO)
-        _rect(Rect2(116,113,187,12),Color("#282733"))
-        _text("NEW ISLINGTON",162,123,10,GOLD)
-        _rect(Rect2(137,141,111,1),GOLD)
-        _text("Trams to",191,155,11,CREAM)
-        _text("Piccadilly",191,170,13,CREAM)
-        return
-    draw_texture(BG_ROOM,Vector2.ZERO)
-    # Repeat a clean section of the existing floor, skipping the piano stool.
-    for y in [76,91]:
-        draw_texture_rect_region(BG_ROOM,Rect2(265,y,70,15),Rect2(268,195,70,15))
-    _rect(Rect2(265,89,70,3),Color("#684133"))
-    _rect(Rect2(265,89,70,1),Color("#f6c786"))
-    for x in [262,335]:
-        _rect(Rect2(x,79,4,27),Color("#433134"))
-        _rect(Rect2(x,79,1,26),Color("#cb985c"))
-    # Clear the left jamb between the WC and the door. Reuse the current tile.
-    for x in range(433,478,8):
-        draw_texture_rect_region(BG_ROOM,Rect2(x,298,8,19),Rect2(484,292,8,19))
-    _rect(Rect2(433,279,7,38),Color("#ad9077"))
-    _rect(Rect2(433,279,2,38),Color("#e4c195"))
+const ATLAS=preload("res://visual/objects.png")
+const CITY=preload("res://visual/facade.png")
+const CELLS=preload("res://visual/regions.gd").DATA
+const HERO=preload("res://visual/c01.png")
+const PORTRAITS=preload("res://visual/faces.png")
+var evening:=true
+var layers:Array=[]
+
+func prop(id:String,x:float,y:float) -> void:
+    var r:Array=CELLS[id]
+    draw_texture_rect_region(ATLAS,Rect2(x,y,r[2],r[3]),Rect2(r[0],r[1],r[2],r[3]))
+
+func cover(id:String,x:int,y:int,w:int,h:int) -> void:
+    var r:Array=CELLS[id]
+    for j in range(0,h,r[3]):
+        for i in range(0,w,r[2]):
+            var size:=Vector2(mini(r[2],w-i),mini(r[3],h-j))
+            draw_texture_rect_region(ATLAS,Rect2(Vector2(x+i,y+j),size),Rect2(Vector2(r[0],r[1]),size))
+
+func bar(x:int,y:int,w:int,h:int,c:String) -> void:
+    draw_rect(Rect2(x,y,w,h),Color(c))
+
+func wall(x:int,y:int,w:int,h:int) -> void:
+    bar(x-2,y-2,w+4,h+5,"231d29")
+    bar(x,y,w,h,"533634")
+    bar(x+1,y+1,w-2,h-2,"815747")
+    bar(x+2,y+2,w-4,h-4,"bb8762")
+    bar(x+2,y+2,w-4,1,"f1c994")
+    bar(x+2,y+h-3,w-4,1,"905342")
+
+func glass(x:int,y:int,w:int) -> void:
+    bar(x-2,y-2,w+4,20,"38292b")
+    bar(x,y,w,16,"b9dbe48b")
+    bar(x,y,w,2,"e2c99e")
+    bar(x,y+14,w,2,"d8bc95")
+    for j in range(x,x+w,31):
+        bar(j,y,2,16,"735545")
+        bar(j+2,y,1,16,"fff2d6")
+        draw_line(Vector2(j+5,y+13),Vector2(j+14,y+3),Color("ffffff60"),2)
+    bar(x,y+17,w,2,"36263388")
+
+func place(id:String,x:int,y:int,z:int=0) -> void:
+    var r:Array=CELLS[id]
+    var foot:int=y+r[3]
+    LightPass.pool(self,gradient,Vector2(x+r[2]*0.5+3,foot-3),Vector2(r[2]*1.45,r[3]*0.47),Color("#23172ccb"))
+    layers.append([z if z else foot-2,id,x,y])
+
+func skyline() -> void:
+    for x in [-264,216]:
+        for y in [-77,243]:
+            draw_texture(CITY,Vector2(x,y))
+    bar(0,0,640,360,"201f3994" if evening else "7381a958")
+    for x in [6,55,382,580]:
+        prop("ivy",x,-10)
+    for x in [-2,565]:
+        for y in [101,225]:
+            prop("iron",x,y)
+            prop("ivy",x+7,y+24)
+
+func _interior() -> void:
+    skyline()
+    bar(71,97,503,262,"181623cb")
+    bar(95,49,288,65,"25212d")
+    cover("deck",101,51,277,59)
+    for i in range(102,378,8):
+        bar(i,36,2,17,"30262b")
+        bar(i,37,1,15,"b28a64")
+    bar(100,33,280,4,"29212a")
+    bar(100,33,280,1,"eac894")
+    wall(94,35,8,74)
+    wall(377,35,8,74)
+    cover("oak",89,108,464,232)
+    cover("tile",435,260,118,78)
+    prop("runner",408,118)
+    prop("rug",137,129)
+    wall(79,98,10,250)
+    wall(553,98,10,250)
+    wall(80,98,43,12)
+    wall(373,98,189,12)
+    wall(388,105,11,112)
+    wall(80,338,217,10)
+    wall(349,338,212,10)
+    wall(430,251,124,10)
+    wall(430,256,8,24)
+    wall(430,319,8,20)
+    bar(297,333,52,22,"423034")
+    cover("deck",298,332,50,21)
+    bar(298,333,50,2,"f1cb84")
+    bar(121,100,253,2,"e6c497")
+    glass(122,89,139)
+    glass(317,89,58)
+    glass(418,92,99)
+    bar(91,110,457,5,"48212d45")
+    bar(91,110,6,225,"30132735")
+    place("ficus",108,21)
+    place("coffee",168,37)
+    place("chair",226,35)
+    place("bag",321,39)
+    place("ficus",96,97)
+    place("books",91,151)
+    place("ficus",95,171)
+    place("sectional",143,121,174)
+    place("lamp",114,114)
+    place("coffee",207,178)
+    place("piano",348,115,214)
+    bar(327,164,13,35,"271b25")
+    bar(328,162,11,31,"553d3b")
+    bar(329,162,9,28,"241f2a")
+    bar(329,163,9,1,"926846")
+    bar(379,148,3,39,"382332")
+    prop("ficus",364,77)
+    place("bed",413,116)
+    place("night",510,113)
+    place("robe",522,157)
+    place("ficus",514,194)
+    place("dining",181,226)
+    place("sink",90,236)
+    place("counter",91,301)
+    place("fridge",207,290)
+    place("vanity",445,247)
+    place("toilet",483,262)
+    place("bath",517,262)
+    bar(514,262,2,67,"efe5d7")
+    bar(516,262,8,67,"abddf640")
+    bar(466,315,38,16,"453949")
+    for j in range(317,330,3): bar(468,j,34,1,"726374")
+    for i in range(4): bar(296+i*4,327+i*2,2,1,"f4da8e")
+
+func _street() -> void:
+    skyline()
+    cover("paving",0,135,640,225)
+    for y in [140,156,312,328]:
+        bar(0,y,640,6,"272533")
+        bar(0,y+1,640,1,"baaf9b")
+    for x in range(0,640,8): bar(x,297,5,3,"ebbc65")
+    bar(0,302,640,2,"fff0bf")
+    prop("tram",401,94)
+    place("tree",-19,62)
+    place("tree",238,53)
+    place("tree",568,73)
+    place("flowers",394,173)
+    place("flowers",487,173)
+    place("light",58,115)
+    place("light",564,114)
+    prop("shelter",119,120)
+    bar(132,131,150,18,"282b38")
+    _text("NEW ISLINGTON",156,145,12,GOLD)
+    place("bench",164,172)
+    place("machine",327,153)
+    for x in [0,82,164,434,516,598]:
+        prop("iron",x,328)
+    cover("deck",297,335,52,25)
 
 func _player() -> void:
-    if pose==Pose.LYING or pose==Pose.SLEEPING:
-        # Temporary blocking with existing M2 sprite until authored poses are approved.
-        var on_bed := seat_type=="bed"
-        draw_set_transform(Vector2(507,161) if on_bed else Vector2(151,184),0 if on_bed else -PI/2)
-        draw_texture_rect_region(PIANIST_IDLE,Rect2(-24,0,48,64),Rect2(0,0,48,64))
-        draw_set_transform(Vector2.ZERO)
-        if pose==Pose.SLEEPING:
-            draw_texture_rect_region(BG_ROOM,Rect2(478,194,61,34),Rect2(478,194,61,34))
-    elif play_piano:
-        _draw_actor(PIANIST_WALK,PIANIST_IDLE,PIANIST_SIT,Vector2(370,228),4,0,false,false)
-        draw_texture_rect_region(BG_ROOM,Rect2(325,216,42,15),Rect2(325,216,42,15))
-    else:
-        _draw_actor(PIANIST_WALK,PIANIST_IDLE,PIANIST_SIT,player_position,player_direction,player_anim,player_seated,player_walking)
-    if scene_id=="room":
-        if player_position.y<91 and (player_position.x<265 or player_position.x>335):
-            var rail:=Rect2(48,77,217,15) if player_position.x<265 else Rect2(335,77,259,15)
-            draw_texture_rect_region(BG_ROOM,rail,rail)
-        for cut in [Rect2(168,203,67,33),Rect2(239,247,85,47),Rect2(72,265,146,42),Rect2(435,126,141,111),Rect2(347,120,71,99),Rect2(107,145,151,55),Rect2(72,163,36,78)]:
-            if player_position.y<cut.end.y and absf(player_position.x-cut.get_center().x)<cut.size.x/2+24:
-                draw_texture_rect_region(BG_ROOM,cut,cut)
+    var p:=player_position.round()
+    if not player_seated:
+        var col:=int(player_anim)%6+1 if player_walking else 0
+        draw_texture_rect_region(HERO,Rect2(p-Vector2(18,46),Vector2(36,48)),Rect2(col*36,player_direction*48,36,48))
+        return
+    match seat_type:
+        "sofa":
+            if pose==Pose.LYING: prop("recline",186,138)
+            else: prop("sit",219,141)
+        "bed":
+            if pose==Pose.SEATED: prop("sit",451,201)
+            else:
+                prop("sleep" if pose==Pose.SLEEPING else "awake",448,135)
+                var r:Array=CELLS.bed
+                var dy:=40 if pose==Pose.SLEEPING else 50
+                draw_texture_rect_region(ATLAS,Rect2(431,116+dy,57,24),Rect2(r[0]+18,r[1]+dy,57,24))
+        "piano":
+            prop("keys",325,148)
+            var shift:=roundi(sin(npc_motion*6.0)*2)
+            bar(346,161+shift,5,2,"efb88e")
+            bar(345,166-shift,6,2,"f9c291")
+        "chair": prop("chairpose",229,35)
+        "beanbag": prop("relax",334,35)
+        "bench": prop("sit",210,184)
 
 func _draw() -> void:
-    _floor()
-    LightPass.shade(self,gradient,scene_id=="room")
-    for foot in [npc_position,player_position]:
-        if foot==player_position and player_seated: continue
-        LightPass.pool(self,gradient,foot.round(),Vector2(46,12),Color("#190f20a5"))
-    if player_position.y <= npc_position.y: _player()
-    _draw_actor(BELEN_WALK,BELEN_IDLE,BELEN_SIT,npc_position,npc_direction,npc_anim,npc_seated,npc_walking)
-    if player_position.y > npc_position.y: _player()
-    LightPass.light(self,gradient,scene_id=="room")
+    layers.clear()
+    if scene_id=="room": _interior()
+    else: _street()
+    if not player_seated: LightPass.pool(self,gradient,player_position.round(),Vector2(31,9),Color("#190f20bf"))
+    LightPass.pool(self,gradient,npc_position.round(),Vector2(29,9),Color("#190f20bb"))
+    layers.append([player_position.y,"hero",0,0])
+    layers.append([npc_position.y,"visitor",0,0])
+    layers.sort_custom(func(a,b):return a[0]<b[0])
+    for item in layers:
+        match item[1]:
+            "hero": _player()
+            "visitor":
+                var bob:=roundi(sin(npc_anim*2)) if npc_walking else 0
+                prop("front" if show_dialogue else ("west" if npc_direction==6 else "side"),roundi(npc_position.x)-8,roundi(npc_position.y)-44+bob)
+            _: prop(item[1],item[2],item[3])
+    if scene_id=="room":
+        if player_position.y<108 and player_position.x<262: glass(122,89,139)
+        if player_position.y<108 and player_position.x>317: glass(317,89,58)
+        if evening:
+            bar(0,0,640,360,"290e2815")
+            for pt in [Vector2(142,131),Vector2(524,123)]:
+                LightPass.pool(self,gradient,pt,Vector2(167,158),Color("ffb7474a"))
+                LightPass.pool(self,gradient,pt,Vector2(50,49),Color("ffe38b70"))
+    elif evening:
+        bar(0,0,640,360,"1e214035")
+        for i in [72,578]:
+            LightPass.pool(self,gradient,Vector2(i,132),Vector2(90,90),Color("ffc24a66"))
+            LightPass.pool(self,gradient,Vector2(i,224),Vector2(175,75),Color("ffce8844"))
+    for x in [0,640]: LightPass.pool(self,gradient,Vector2(x,180),Vector2(174,685),Color("0d0e259e"))
     if debug_navigation: _overlay()
     if started and not show_dialogue and not show_help and not debug_navigation: _render_hud()
     if not started:
-        _rect(Rect2(128,91,386,169),Color('#272831f5'))
-        draw_rect(Rect2(128,91,386,169),GOLD,false,2)
-        _text('THE PIANIST',225,138,29,GOLD)
-        _text('              NEW BEGINNING',160,177,17,CREAM)
-        _text('        Manchester   ·   0.3.2 dev',181,199,15,MIST)
-        _rect(Rect2(257,215,132,34),Color('#527976'))
-        _text('START',294,239,20,CREAM)
+        _rect(Rect2(179,304,282,46),Color("151420ed"))
+        draw_rect(Rect2(182,307,276,40),Color("bf995f"),false)
+        _text("THE PIANIST",199,332,16,GOLD)
+        _text("Tap to begin   ›",329,332,15,CREAM)
         return
     if not show_dialogue and not show_help and not debug_navigation: _render_controls()
     if toast_seconds>0.0 and not show_dialogue and not show_help and player_position.y>140:

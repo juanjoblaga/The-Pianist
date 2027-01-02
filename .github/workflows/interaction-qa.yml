@@ -1,7 +1,7 @@
 name: Interaction regression QA
 on:
   push:
-    branches: [dev/overnight-interaction-qa]
+    branches: [dev/visual-preview-04]
   workflow_dispatch:
 permissions:
   contents: read
