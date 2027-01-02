@@ -38,3 +38,7 @@ Reviewed 18 native gameplay/debug captures and a separate F01/F02/F03 C01 compos
 ## Visual preview 0.4.1 · isolated branch dev/visual-preview-04
 
 See [VISUAL_PREVIEW.md](VISUAL_PREVIEW.md) for all changes since b8322bf, candidate inventory, Android and QA links, replay evidence, remaining work and limitations. Playable commit c5b86f9. No approval or merge.
+
+## 0.5.0 refinement preview
+
+See [REFINEMENT.md](REFINEMENT.md) for current branch, player-reported fixes, candidate-art inventory, screenshots and export/replay evidence. The preview is still isolated and awaits device playtesting and asset approval.
