@@ -500,10 +500,9 @@ def atlas(kind):
   for fr in range(STRIDE_FRAMES):
    sheet.alpha_composite(actor(kind,direction,fr),(fr*FRAME_W,direction*FRAME_H))
  sheet.save(OUT/f'{kind}_walk.png')
- idle=Image.new('RGBA',(FRAME_W,FRAME_H*8),(0,0,0,0))
- for direction in range(8):
-  idle.alpha_composite(actor(kind,direction,0,'idle'),(0,direction*FRAME_H))
- idle.save(OUT/f'{kind}_idle.png')
+ idle_sheet=Image.new('RGBA',(FRAME_W,FRAME_H*8),(0,0,0,0))
+ for direction in range(8): idle_sheet.alpha_composite(actor(kind,direction,0,'idle'),(0,direction*FRAME_H))
+ idle_sheet.save(OUT/f'{kind}_idle.png')
  sit_sprite(kind).save(OUT/f'{kind}_sit.png')
 
 atlas('pianist');atlas('belen')

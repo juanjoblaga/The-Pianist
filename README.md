@@ -1,23 +1,39 @@
-# The Pianist: New Beginning / Milestone 2 (v0.2.0)
+# The Pianist: New Beginning — Milestone 2 (v0.2.0)
 
-Clean-room Godot 4.4.1 Android RPG made entirely from newly authored artwork and code. Screenshots from the historical game were used solely as references for warmth, furnishings and character personality. **No historical source, sprites or assets imported.**
+Original Godot 4.4.1 Android pixel-art RPG. This is a **new game**, not a copy or derivative of the abandoned WebView application; no previous game's files, code, art or sprites are imported. Older screenshots informed the *brief* only.
 
-## One visual production system
+## Production art contract
 
-- Logical viewport **640 x 360**; 32px tiled location modules; nearest-neighbor pixel scaling.
-- Shared character rig **48 x 64**, **eight directions x six distinct walking frames**, matching 48 x 64 idle and sitting states for both figures.
-- Dialogue portraits all **192 x 192**, generated from the same distinctive face and hair palettes as actor sprites.
-- Richer original modular furniture art: teal sofa, black upright piano, balcony, patterned blue bed, kitchen, dining table and bathroom.
-- A stylized courtyard/tram stop follows the same grid, palette and lighting, rather than a separate illustration style.
-- Character movement, foot sorting and collision are computed in shared Godot code.
-- Reproducible art source in `make_art.py` (Python 3 + Pillow); use it to create coherent new NPCs or furnishings.
+- Perspective: coherent top-down, slightly front-facing 2D RPG in every location.
+- World native viewport: **640×360** landscape, nearest-neighbour scaling (Godot gl_compatibility).
+- Reusable floor tiles **32×32**, all drawn from one indexed palette in `make_art.py`.
+- Both actors: **48×64 per frame**, six walk frames for eight directions in 288×512 atlases; 48×512 idle atlases and 48×64 seated poses. Same foot position, bounding box, animation tempo and lighting language.
+- Portraits: **192×192**, built from the same head/face traits and pigment set as world sprites. Expressions use the same head template instead of independently generated faces.
+- Eight modular prop PNGs in `assets/props/`, five tiles in `assets/tiles/`; their deterministic generator composes the two scene backdrops without relying on photographic textures or image pastes.
+- Canonical character traits: Pianist has short dark-brown curly hair and black open-collar clothing (does not smoke); Belén has long dark-auburn curls, rounder face, faint freckles, light cream coat, yellow measuring tape, muted checked skirt and pale patterned boots.
+- Asset QA asserts exact image dimensions, transparency, source generation repeatability, no missing alpha frame rows and consistent frame orientation.
 
-## Walkthrough
+## Interactive features
 
-Walk around the apartment using the lower-left joystick (or WASD). Tap ACT near Belén to show her newly detailed portrait, or approach the sofa and piano to sit. Move through the lower exit to see the courtyard and tram stop in the same style.
+- Full eight-direction touch + keyboard walking with diagonals and obstacle collisions.
+- Apartment visual-quality scene: balcony, teal sofa, blue-patterned bed, upright piano, kitchenette, bathroom, bookshelves, planting, lamps and wood-grain flooring.
+- New Islington courtyard: original buildings, trees, a tram, covered shelter, ticket machine, bench and pedestrian floor, painted in exactly the same material/pixel language.
+- Talk to Belén in **either** scene using portraits that match the same sprites.
+- Sit or stand at the sofa, bench or bed; play the piano; travel between locations by south doorway.
+- Portrait UI, controls and interaction all use shared colours and scale; all game data remains local.
 
-The app installs separately as `com.thepianist.newbeginning` over v0.1.0; this is a visual-quality prototype, not a fully finished game. v0.2.0 has code 2 and is built/debug-signed in GitHub Actions.
+## Android installation
 
-## Build
+- Package `com.thepianist.newbeginning` (separate app from the old abandoned game).
+- Version `0.2.0` / versionCode `2`; CI exports a debug-signed APK with the same container signing identity as v0.1.0, intended to update the M1 reboot app without uninstalling.
+- GitHub Actions `.github/workflows/android.yml` automatically checks the scene and exports APK.
 
-`python make_art.py` (Pillow needed); Godot 4.4.1, run `tests/smoke.gd` to validate art dimensions, direction rig, scenes and gameplay; CI exports the Android APK.
+## Test
+
+`python make_art.py` regenerates all assets.
+
+`godot --headless --path . --editor --quit`
+
+`godot --headless --path . --script tests/smoke.gd`
+
+Check real Android visuals, diagonal animation, sprite collisions, UI and seating; CI smoke tests are not physical-device acceptance.
