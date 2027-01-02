@@ -42,5 +42,37 @@ func _run() -> void:
     assert(not game._try_position(Vector2(125,190)))
     game._switch_location()
     assert(game.scene_id=='room')
+    # Regression: each interaction seats the actor in blocked scenery, but
+    # standing up must restore the exact collision-safe approach position.
+    var approaches = [
+        {'scene':'room','seat':'sofa','at':Vector2(270,218)},
+        {'scene':'room','seat':'piano','at':Vector2(330,236)},
+        {'scene':'room','seat':'bed','at':Vector2(470,241)},
+        {'scene':'courtyard','seat':'bench','at':Vector2(219,232)}
+    ]
+    for item in approaches:
+        game.scene_id = item['scene']
+        game.player_position = item['at']
+        game.npc_position = Vector2(402, 280) if item['scene']=='room' else Vector2(400,278)
+        game.show_dialogue = false
+        assert(game._try_position(item['at']))
+        assert(game._target()==item['seat'])
+        game._act()
+        assert(game.player_seated and game.seat_type==item['seat'])
+        if game.show_dialogue: game._act()  # Piano thought dialogue
+        game._act()
+        assert(not game.player_seated)
+        assert(game.player_position==item['at'])
+        assert(game._try_position(game.player_position))
+    # Also test walking straight out of a seated pose using the joystick.
+    game.scene_id = 'room'
+    game.player_position = Vector2(270,218)
+    game._act()
+    assert(game.player_seated)
+    game.joystick_vec = Vector2(1, 0)
+    game._process(0.016)
+    assert(not game.player_seated)
+    assert(game._try_position(game.player_position))
+    game.joystick_vec = Vector2.ZERO
     print('MILESTONE2_SMOKE_OK')
     quit(0)
