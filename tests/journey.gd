@@ -52,7 +52,10 @@ func push(dir:Vector2, limit:float):
 
 func sit(id: String):
     check(g._target()==id,"expected "+id)
-    tap()
+    if cycle==0:
+        await shot(id+"-prompt")
+        tap()
+    else: tap(g.Layout.HITBOX[id].get_center())
     check(g.player_seated and g.seat_type==id,"seat "+id)
     if g.show_dialogue:
         await shot("piano-dialogue")

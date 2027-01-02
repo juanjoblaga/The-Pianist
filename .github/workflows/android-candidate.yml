@@ -1,7 +1,7 @@
 name: Android development candidate
 on:
   push:
-    branches: [dev/visual-preview-04]
+    branches: [dev/refinement-05]
   workflow_dispatch:
 permissions:
   contents: read

@@ -435,8 +435,12 @@ func _render_hud() -> void:
 func _render_controls() -> void:
     var stick := Vector2(70,289)
     var action := Vector2(580,288)
+    if not player_seated and absf(player_position.x-323)<67 and player_position.y>280:
+        for i in 6:
+            for side in [-1,1]:
+                bar(322+side*i,350-i,2,2,"ffdc90")
     var target:=_target()
-    var name_tag := "Stand" if player_seated else str({"belen":"Talk","piano":"Piano","beanbag":"Relax","":""}.get(target,"Sit"))
+    var name_tag := "Stand" if player_seated else str({"belen":"Talk","piano":"Play","beanbag":"Relax","":""}.get(target,"Sit"))
     if target!="" and not player_seated:
         var anchor:Vector2=npc_position-Vector2(0,63) if target=="belen" else Vector2(Layout.HITBOX[target].get_center().x,Layout.HITBOX[target].position.y-6)
         var v:=anchor.round()
@@ -475,10 +479,12 @@ func _overlay() -> void:
     for key in shapes:
         draw_rect(shapes[key],Color("#f233448a"))
     for id in Layout.seats(home):
-        var spec: Array=Layout.SEATS[id]
-        draw_arc(spec[0],spec[1],0,TAU,48,Color.YELLOW,1)
+        for edge in Layout.EDGES[id]:
+            draw_rect(edge,Color.YELLOW,false)
+            draw_rect(edge.grow(Layout.REACH[id]),Color("#ffe77988"),false)
+        draw_rect(Layout.HITBOX[id],Color("#89d9ffcc"),false)
     draw_circle(npc_position,27,Color("#ff345548"))
-    draw_arc(npc_position,55,0,TAU,48,Color.YELLOW,1)
+    draw_arc(npc_position,68,0,TAU,48,Color.YELLOW,1)
     draw_rect(Layout.EXIT,Color.CYAN)
     draw_circle(player_position,3,Color.WHITE)
 
@@ -576,8 +582,8 @@ func _interior() -> void:
     cover("deck",298,332,50,21)
     bar(298,333,50,2,"f1cb84")
     bar(121,100,253,2,"e6c497")
-    if player_position.y>=108 or player_position.x>=262:_glass_doors(122,139)
-    if player_position.y>=108 or player_position.x<=317:_glass_doors(317,58)
+    if player_seated or player_position.y>=108 or player_position.x>=262:_glass_doors(122,139)
+    if player_seated or player_position.y>=108 or player_position.x<=317:_glass_doors(317,58)
     glass(418,92,99)
     prop("curtains",412,78)
     prop("curtains",449,78)
@@ -702,18 +708,18 @@ func _pianist() -> void:
     _weight(332,181,31,11)
     # Separate the two forearms from the stable head, torso and pedal foot.
     var r:Array=CUT.play
-    var pos:=Vector2(323,143)
+    var pos:=Vector2(324,143)
     var clock:=npc_motion*4.6
-    for part in [Rect2(0,0,31,20),Rect2(0,20,16,7),Rect2(0,27,31,19)]:
+    for part in [Rect2(0,0,31,20),Rect2(0,20,16,7),Rect2(0,27,25,19)]:
         draw_texture_rect_region(POSES,Rect2(pos+part.position,part.size),Rect2(Vector2(r[0],r[1])+part.position,part.size))
     for hand in 2:
         var lift:=sin(clock+0.6) if hand==0 else cos(clock*1.35)
         var reach:=roundi(sin(clock*0.6+hand*2))
         var y:=20 if hand==0 else 23
-        for x in range(16,31):
+        for x in range(16,31+reach):
             var move:=roundi((x-16)/14.0*lift)
-            draw_texture_rect_region(POSES,Rect2(323+x+(reach if x>26 else 0),143+y+move,1,3+hand),Rect2(r[0]+x,r[1]+y,1,3+hand))
-    bar(347,188,3,1,"dfae65")
+            draw_texture_rect_region(POSES,Rect2(324+x,143+y+move,1,3+hand),Rect2(r[0]+clampi(x-roundi(reach*(x-16)/14.0),16,30),r[1]+y,1,3+hand))
+    bar(345,188,4,1,"dfae65")
 
 func _player() -> void:
     var p:=player_position.round()
@@ -792,8 +798,8 @@ func _draw() -> void:
             "occupied": _body("occupied",318,43)
             _: prop(item[1],item[2],item[3])
     if scene_id=="room":
-        if player_position.y<108 and player_position.x<262: _glass_doors(122,139)
-        if player_position.y<108 and player_position.x>317: _glass_doors(317,58)
+        if not player_seated and player_position.y<108 and player_position.x<262: _glass_doors(122,139)
+        if not player_seated and player_position.y<108 and player_position.x>317: _glass_doors(317,58)
         if evening:
             bar(0,0,640,360,"290e2815")
             for pt in [Vector2(142,131),Vector2(524,123)]:
