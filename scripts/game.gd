@@ -104,6 +104,8 @@ func _process(delta: float) -> void:
     transition_lock = maxf(0.0, transition_lock-delta)
     toast_seconds = maxf(0.0, toast_seconds-delta)
     if show_help or show_dialogue:
+        player_walking = false
+        player_anim = 0.0
         queue_redraw()
         return
     var v := _move_vector()
@@ -268,13 +270,16 @@ func _input(event: InputEvent) -> void:
             KEY_ESCAPE:
                 if show_dialogue: show_dialogue = false
                 elif show_help: show_help = false
-                else: show_help = true
+                else:
+                    _reset_touch_input()
+                    show_help = true
             KEY_M: sound_on = not sound_on
         queue_redraw()
     elif event is InputEventScreenTouch:
         var p = event.position
         if event.pressed:
             if p.x<150 and p.y>229 and started and not show_dialogue and not show_help:
+                if control_joystick_id != -1 or mouse_joystick: return
                 control_joystick_id = event.index
                 joystick_vec = (p-Vector2(70, 289)).limit_length(48)/48.0
             else: _press_at(p)
@@ -286,6 +291,7 @@ func _input(event: InputEvent) -> void:
         joystick_vec = (event.position-Vector2(70,289)).limit_length(48)/48.0
         queue_redraw()
     elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+        if event.device == InputEvent.DEVICE_ID_EMULATION or control_joystick_id != -1: return
         if event.pressed:
             if event.position.x < 150 and event.position.y>229 and started and not show_dialogue and not show_help:
                 mouse_joystick = true
