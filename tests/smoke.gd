@@ -15,14 +15,14 @@ func _run() -> void:
     for d in range(8):
         var v = [Vector2(0,1),Vector2(1,1),Vector2(1,0),Vector2(1,-1),Vector2(0,-1),Vector2(-1,-1),Vector2(-1,0),Vector2(-1,1)][d]
         assert(game._dir_from_vector(v)==d)
-    for who in ('pianist','belen'):
+    for who in ['pianist','belen']:
         var walk = load('res://assets/'+who+'_walk.png')
         assert(walk.get_width()==288 and walk.get_height()==512)
         var idle = load('res://assets/'+who+'_idle.png')
         assert(idle.get_width()==48 and idle.get_height()==512)
         var sit = load('res://assets/'+who+'_sit.png')
         assert(sit.get_width()==48 and sit.get_height()==64)
-        for face in ('neutral','happy','thoughtful','surprised','angry'):
+        for face in ['neutral','happy','thoughtful','surprised','angry']:
             var portrait = load('res://assets/'+who+'_'+face+'.png')
             assert(portrait.get_width()==192 and portrait.get_height()==192)
     assert(load('res://assets/room.png').get_width()==640)
