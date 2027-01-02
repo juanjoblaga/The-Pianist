@@ -17,3 +17,20 @@ Actions 53286101241 and 53286101319 succeeded. Inspected 17 normal and debug fra
 ## 0.3.2 changes under test
 
 Add wrap and pagination with Back cancellation, a short synthesized UI click controlled by Sound, keyboard input and two-pixel reachability checks. No music. Local 4.8 headless reached 19,589 home and 15,515 outside samples, all eight keyboard vectors passed. Staged F02 v1 upright and F03 v1 blue bed in ignored review folder only. Need individual decisions, keyboard and stool registration, bedding masks, palette and pixel cleanup. No production substitutions.
+
+## f795075 · 0.3.2-dev · version code 5 · 2 January 2027
+
+[QA and frames](https://github.com/juanjoblaga/The-Pianist/actions/runs/53286398994) · [Android export](https://github.com/juanjoblaga/The-Pianist/actions/runs/53286399003) · [artifact ZIP with APK](https://github.com/juanjoblaga/The-Pianist/actions/runs/53286399003/artifacts/18460428652). Artifacts expire. A separate APK copy was delivered in chat.
+
+SHA-256 69046ad85a8b3e5ec052e22f925d36ec51ed573287fbe61abd32db9a46885e49. Exported archive CRCs and hash verified. Binary manifest com.thepianist.newbeginning, version 5, 0.3.2-dev. Debug certificate fingerprint matches CI 0.2.0 (version 2) from run 53249692576. Did not install. ARM64. No candidate images or review folder in APK.
+
+Godot 4.4.1 on CI and local 4.8 passed smoke, interaction_regression, access and journey. QA used Xvfb for real Godot viewport capture. Driver reported unavailable VSync. Simulated ScreenTouch/Drag events were dispatched to the game's input handler with controlled time steps, not physical touches. Two laps from spawn, no position injection in journey. Bathroom, balcony, chairs, beanbag, sofa, bed, duvet, piano, kitchen and dining perimeter, street, bench, Belén, return. 82 conversations with four approaches, rapid repeat, cancellation, walking away and patrol wait. Separate long text and Android Back notification checks. Access checks static 2-pixel flood fill and parsed keyboard events. Automated results do not establish device performance, subjective control feel or real OS behavior. Audio driver was dummy.
+
+Reviewed 18 native gameplay/debug captures and a separate F01/F02/F03 C01 composition. The long-text continuation label is close to the last line. Balcony rail reads more clearly but chair clearance remains tight. The low layer behind the piano stool is visible in the review. The M2 exterior is sparse and the M2 portraits, actors and baked rooms remain far below the reference. The static review is more convincing but is not playable art. C01 remains the master reference. No new asset approved or rejected.
+
+### Next work
+
+1. Test the direct APK on Android with simultaneous fingers, Back, suspend/resume and screen insets. Verify both thresholds and walking away from the NPC. Check sound feedback on a real driver.
+2. Review each furniture direction separately. Rebuild background into modular floor, walls, actors and cutouts. Separate seat backs, lips and duvet. Clean key spacing and align stool, shoulders and hands.
+3. Produce C01-matched walk and action frames and matching Belén and portrait candidates. Replace placeholder posture transforms only after approval. Rebuild station architecture, street depth and atmosphere, then retest.
+4. Keep this branch isolated. No release approval, no merge. Visual milestone remains open.
